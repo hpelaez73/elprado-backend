@@ -1,5 +1,6 @@
 using ElPrado.Migraciones.Agent.Workers;
 using ElPrado.Migraciones.Agent.Authentication;
+using ElPrado.Migraciones.Agent.Communication;
 using Serilog;
 
 namespace ElPrado.Migraciones.Agent.Infrastructure;
@@ -17,6 +18,7 @@ public static class DependencyInjection
             var options = configuration.GetSection(AgentAuthenticationOptions.SectionName).Get<AgentAuthenticationOptions>() ?? new AgentAuthenticationOptions();
             options.Validate();
             services.AddHttpClient<IAgentTokenProvider, AgentTokenProvider>(client => client.BaseAddress = new Uri(options.ApiUrl));
+            services.AddSingleton<IAgentHubConnectionService, AgentHubConnectionService>();
         }
         services.AddHostedService<AgentWorker>();
         services.AddWindowsService();

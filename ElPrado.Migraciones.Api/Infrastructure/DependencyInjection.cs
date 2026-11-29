@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using System.Threading.RateLimiting;
 using ElPrado.Migraciones.Api.Authentication;
+using ElPrado.Migraciones.Api.Agents;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -35,6 +36,17 @@ public static class DependencyInjection
                 ValidateAudience = true, ValidAudience = options.Jwt.Audience,
                 ValidateLifetime = true, ClockSkew = TimeSpan.Zero,
                 NameClaimType = "sub"
+            };
+            jwt.Events = new JwtBearerEvents
+            {
+                OnMessageReceived = context =>
+                {
+                    var path = context.HttpContext.Request.Path;
+                    if (string.IsNullOrEmpty(context.Request.Headers.Authorization) &&
+                        (path == "/hubs/agents" || path == "/hubs/agents/negotiate") &&
+                        context.Request.Query.TryGetValue("access_token", out var token)) context.Token = token;
+                    return Task.CompletedTask;
+                }
             };
         });
         services.AddAuthorization(authorization =>
@@ -70,6 +82,10 @@ public static class DependencyInjection
         services.AddEndpointsApiExplorer();
         services.AddSwaggerGen();
         services.AddHealthChecks();
+        services.AddSignalR();
+        services.AddSingleton<IAgentConnectionRegistry, AgentConnectionRegistry>();
+        services.AddSingleton<IAgentPingService, AgentPingService>();
+        services.AddHostedService<AgentRevocationMonitor>();
 
         return services;
     }

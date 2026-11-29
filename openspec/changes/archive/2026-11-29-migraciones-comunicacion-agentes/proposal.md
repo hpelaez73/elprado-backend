@@ -9,7 +9,7 @@ La API central no dispone aún de un canal autenticado y bidireccional para cono
 - Incorporar el Hub SignalR `/hubs/agents`, exclusivo de identidades `AgentOnly`, cuya identidad se deriva exclusivamente del JWT validado.
 - Incorporar un registro local, singleton y thread-safe de conexiones activas por `AgentId`, con reemplazo seguro de conexiones duplicadas y sin persistencia ni historial.
 - Agregar al Agent un cliente SignalR oficial para .NET 7 que reutilice `IAgentTokenProvider`, gestione su ciclo de vida con el Worker y se recupere de fallos transitorios mediante reconexión acotada.
-- Definir contratos mínimos de Ping/Pong con correlación y exponer la consulta administrativa `GET /agents`; planificar también un Ping administrativo puntual para validar la vía bidireccional.
+- Definir contratos mínimos de Ping/Pong con correlación, latencia medida por la API y exponer la consulta administrativa `GET /agents` junto con `POST /agents/{agentId}/ping`.
 - Extender las garantías de autorización y revocación de la Etapa 2 al establecimiento y uso de conexiones SignalR, incluido el cierre de conexiones ya establecidas cuando un agente se revoca.
 - Ampliar las pruebas unitarias e integrar una prueba local real Hub–Agent sin Firebird, Seq ni servicios externos.
 
@@ -25,4 +25,4 @@ La API central no dispone aún de un canal autenticado y bidireccional para cono
 
 ## Impacto
 
-Se modificarán únicamente `ElPrado.Migraciones.Api`, `ElPrado.Migraciones.Agent`, `ElPrado.Migraciones.Contracts` y sus proyectos xUnit, añadiendo los paquetes oficiales de SignalR necesarios para .NET 7. Se añaden `/hubs/agents`, `GET /agents` y, si se confirma, `POST /agents/{agentId}/ping`; no se crean tablas Firebird, colas, Redis, backplanes, frontend ni soporte multiinstancia.
+Se modificarán únicamente `ElPrado.Migraciones.Api`, `ElPrado.Migraciones.Agent`, `ElPrado.Migraciones.Contracts` y sus proyectos xUnit, añadiendo los paquetes oficiales de SignalR necesarios para .NET 7. Se añaden `/hubs/agents`, `GET /agents` y `POST /agents/{agentId}/ping`; no se crean tablas Firebird, colas, Redis, backplanes, frontend ni soporte multiinstancia.

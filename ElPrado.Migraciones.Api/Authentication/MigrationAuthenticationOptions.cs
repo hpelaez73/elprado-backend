@@ -14,6 +14,7 @@ public sealed class MigrationAuthenticationOptions
     public Pbkdf2Options Pbkdf2 { get; init; } = new();
     public TokenRateLimitOptions RateLimit { get; init; } = new();
     public TrustedProxyOptions TrustedProxies { get; init; } = new();
+    public AgentCommunicationOptions AgentCommunication { get; init; } = new();
     public bool AllowInsecureLocalRequests { get; init; }
 
     public void Validate()
@@ -22,6 +23,7 @@ public sealed class MigrationAuthenticationOptions
         Admin.Validate();
         Pbkdf2.Validate();
         RateLimit.Validate();
+        AgentCommunication.Validate();
         if (Agents.GroupBy(agent => agent.AgentId, StringComparer.Ordinal).Any(group => group.Count() != 1))
             throw new OptionsValidationException(SectionName, typeof(MigrationAuthenticationOptions), new[] { "Los AgentId deben ser únicos." });
         foreach (var agent in Agents) agent.Validate();
@@ -41,6 +43,17 @@ public sealed class MigrationAuthenticationOptions
         if (parts.Length != 2 || !IPAddress.TryParse(parts[0], out var address) || !int.TryParse(parts[1], out var prefix) ||
             prefix < 0 || prefix > (address.AddressFamily == AddressFamily.InterNetwork ? 32 : 128))
             throw new OptionsValidationException(SectionName, typeof(MigrationAuthenticationOptions), new[] { "KnownNetworks contiene una red CIDR inválida." });
+    }
+}
+
+public sealed class AgentCommunicationOptions
+{
+    public int PingTimeoutSeconds { get; init; } = 10;
+
+    public void Validate()
+    {
+        if (PingTimeoutSeconds is < 1 or > 60)
+            throw new OptionsValidationException(MigrationAuthenticationOptions.SectionName, typeof(MigrationAuthenticationOptions), new[] { "AgentCommunication:PingTimeoutSeconds debe estar entre 1 y 60 segundos." });
     }
 }
 

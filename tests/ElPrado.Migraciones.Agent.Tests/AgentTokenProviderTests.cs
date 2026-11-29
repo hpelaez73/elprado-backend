@@ -20,12 +20,24 @@ public sealed class AgentTokenProviderTests
     }
 
     [Fact]
-    public async Task Unauthorized_credentials_are_not_retried()
+    public async Task Token_within_renewal_margin_is_refreshed()
     {
-        var handler = new TokenHandler(HttpStatusCode.Unauthorized);
+        var handler = new ExpiringTokenHandler();
         var provider = CreateProvider(handler);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => provider.GetAccessTokenAsync());
-        await Assert.ThrowsAsync<InvalidOperationException>(() => provider.GetAccessTokenAsync());
+        Assert.Equal("first", await provider.GetAccessTokenAsync());
+        Assert.Equal("second", await provider.GetAccessTokenAsync());
+        Assert.Equal(2, handler.Calls);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    public async Task Rejected_credentials_are_not_retried(HttpStatusCode status)
+    {
+        var handler = new TokenHandler(status);
+        var provider = CreateProvider(handler);
+        await Assert.ThrowsAsync<AgentCredentialsRejectedException>(() => provider.GetAccessTokenAsync());
+        await Assert.ThrowsAsync<AgentCredentialsRejectedException>(() => provider.GetAccessTokenAsync());
         Assert.Equal(1, handler.Calls);
     }
 
@@ -63,6 +75,19 @@ public sealed class AgentTokenProviderTests
             var response = new HttpResponseMessage(_status);
             if (_status == HttpStatusCode.OK) response.Content = JsonContent.Create(new { accessToken = "token", expiresAt = DateTimeOffset.UtcNow.AddMinutes(15) });
             return Task.FromResult(response);
+        }
+    }
+
+    private sealed class ExpiringTokenHandler : HttpMessageHandler
+    {
+        public int Calls;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var call = Interlocked.Increment(ref Calls);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new { accessToken = call == 1 ? "first" : "second", expiresAt = DateTimeOffset.UtcNow.AddSeconds(call == 1 ? 60 : 900) })
+            });
         }
     }
 

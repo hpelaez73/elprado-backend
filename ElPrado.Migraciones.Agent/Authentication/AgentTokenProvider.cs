@@ -5,6 +5,11 @@ using Microsoft.Extensions.Options;
 
 namespace ElPrado.Migraciones.Agent.Authentication;
 
+public sealed class AgentCredentialsRejectedException : InvalidOperationException
+{
+    public AgentCredentialsRejectedException(string message) : base(message) { }
+}
+
 public interface IAgentTokenProvider
 {
     Task<string> GetAccessTokenAsync(CancellationToken cancellationToken = default);
@@ -33,7 +38,7 @@ public sealed class AgentTokenProvider : IAgentTokenProvider
         try
         {
             if (HasUsableToken()) return _accessToken!;
-            if (_credentialsRejected) throw new InvalidOperationException("Las credenciales del agente fueron rechazadas; se requiere actualizar la configuración o reiniciar.");
+            if (_credentialsRejected) throw new AgentCredentialsRejectedException("Las credenciales del agente fueron rechazadas; se requiere actualizar la configuración o reiniciar.");
             var token = await RequestWithRetriesAsync(cancellationToken);
             _accessToken = token.AccessToken;
             _expiresAt = token.ExpiresAt;
@@ -57,11 +62,11 @@ public sealed class AgentTokenProvider : IAgentTokenProvider
             {
                 var options = _options.CurrentValue;
                 using var response = await _client.PostAsJsonAsync("/auth/agent/token", new AgentTokenRequest(options.AgentId, options.AgentSecret), cancellationToken);
-                if (response.StatusCode == HttpStatusCode.Unauthorized)
+                if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
                 {
                     _credentialsRejected = true;
                     _logger.LogError("Migration agent credentials were rejected");
-                    throw new InvalidOperationException("Las credenciales del agente fueron rechazadas.");
+                    throw new AgentCredentialsRejectedException("Las credenciales del agente fueron rechazadas.");
                 }
                 if (response.StatusCode == HttpStatusCode.TooManyRequests)
                 {

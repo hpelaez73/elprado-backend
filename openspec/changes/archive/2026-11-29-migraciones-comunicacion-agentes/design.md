@@ -34,7 +34,7 @@ Alternativa considerada: que el cliente envíe `AgentId` al conectar o usar grup
 
 ### JWT para negociación y WebSocket, con query string acotada
 
-Se conserva el esquema Bearer de la Etapa 2. La configuración `JwtBearerOptions.Events.OnMessageReceived` sólo toma `access_token` si la ruta comienza exactamente por `/hubs/agents`; conserva el encabezado `Authorization` para negociación y otros transportes. El cliente empleará `HubConnectionBuilder.WithUrl(..., options => options.AccessTokenProvider = tokenProvider.GetAccessTokenAsync)`; no almacena el token ni lo agrega manualmente a URL.
+Se conserva el esquema Bearer de la Etapa 2. `JwtBearerOptions.Events.OnMessageReceived` sólo toma `access_token` para las rutas exactas `/hubs/agents` y `/hubs/agents/negotiate`, usando comparación de segmentos y no prefijos ambiguos; conserva `Authorization` cuando esté disponible. El cliente emplea `AccessTokenProvider` y no construye URLs con token.
 
 En navegadores y algunos transportes WebSocket SignalR puede colocar el token en la query string porque no puede fijar el encabezado de actualización. Por ello el middleware de request logging debe excluir o sanitizar `access_token` antes de registrar la solicitud, y no se registrarán excepciones HTTP con query completa. La validación HTTPS existente deberá cubrir también `/hubs/agents` antes de negociación o actualización; Development/Testing controlado conserva su escape explícito.
 
@@ -44,7 +44,7 @@ Alternativa considerada: aceptar `access_token` en cualquier endpoint o crear un
 
 `IAgentConnectionRegistry` será singleton, thread-safe y encapsulará un `ConcurrentDictionary<string, ActiveAgentConnection>`. Cada entrada conserva `AgentId`, `ConnectedAtUtc`, estado operativo y `ConnectionId` privado. El DTO de listado no contiene ConnectionId.
 
-El alta usa una sustitución atómica por `AgentId`, devuelve el registro desplazado y marca o remueve su capacidad de operar antes de solicitar `Clients.Client(oldConnectionId).SendAsync("Disconnect", ...)`/`Context.Abort` por un mecanismo coordinado. Las operaciones que requieren una conexión vuelven a comprobar que su `ConnectionId` coincide con la entrada activa. La baja usa `TryRemove(KeyValuePair<...>)` o una comparación equivalente: una desconexión vieja no puede borrar la nueva.
+El alta sustituye atómicamente por `AgentId`, invalida primero la sesión desplazada y sólo después solicita su cierre cooperativo. Toda operación recibida, incluido Pong, comprueba que `ConnectionId` coincide con la entrada vigente y que el agente continúa habilitado. La baja compara la entrada: una desconexión vieja no puede borrar la nueva.
 
 SignalR no ofrece desde `IHubContext` un `Abort` remoto directo para otro cliente. Por ello se usará una señal de desconexión de protocolo mínima que el Agent atiende cerrando su `HubConnection`; la invalidación inmediata en el registro y en los servicios de Ping es la barrera de seguridad, incluso si el socket viejo tarda en cerrarse.
 
@@ -52,7 +52,9 @@ Alternativa considerada: permitir múltiples ConnectionId por AgentId o guardar 
 
 ### Revocación activa y defensa por operación
 
-`AgentOnly` ya impide nuevos handshakes para agentes deshabilitados. Para sesiones existentes, un servicio suscrito a `IOptionsMonitor.OnChange` calcula los AgentId que dejan de estar habilitados, los elimina/invalida del registry y envía su señal de cierre. En paralelo, cada Ping y cada callback Pong comprueba que la conexión sigue siendo la entrada activa y que el agente sigue habilitado; si no, no procesa la operación. Una fuente sin reload conserva la limitación ya documentada: el cambio sólo surte efecto al recargar configuración o reiniciar.
+El alta debe comprobar que el agente sigue habilitado antes y después de registrar la conexión. Si la segunda comprobación falla, elimina condicionalmente esa misma conexión y cancela sus Pings; no elimina una conexión posterior. El monitor invalida las conexiones deshabilitadas al recibir el cambio. Así, tanto si el cambio ocurre antes como después del alta, la conexión revocada no queda vigente. El Hub sólo completa la conexión si sigue vigente y habilitada; en caso contrario la aborta. Las operaciones y el envío de Ping también validan la sesión vigente y habilitada.
+
+`AgentOnly` impide nuevos handshakes para agentes deshabilitados. Para sesiones existentes, `IOptionsMonitor.OnChange` invalida atómicamente el registry antes del cierre cooperativo y cancela Pings pendientes; Ping y Pong rechazan sesiones antiguas o revocadas. Con fuente sin reload, todo el efecto de revocación requiere reinicio o redespliegue documentado.
 
 Alternativa considerada: esperar al vencimiento del JWT o renovar sólo al reconectar. Se descarta porque no satisface la revocación de conexiones activas de esta etapa.
 
@@ -60,7 +62,7 @@ Alternativa considerada: esperar al vencimiento del JWT o renovar sólo al recon
 
 Se añadirá el paquete oficial `Microsoft.AspNetCore.SignalR.Client` 7.x al Agent. Un servicio dedicado será dueño de una única `HubConnection`; `AgentWorker` inicia y detiene ese servicio, sin poner reintentos dentro de un handler ni crear conexiones concurrentes. Sus estados internos mínimos serán `Disconnected`, `Connecting`, `Connected`, `WaitingToRetry` y `CredentialsRejected`, expuestos sólo a logs/diagnóstico local.
 
-`WithAutomaticReconnect` cubrirá pérdidas después de una conexión establecida con una secuencia corta y acotada. Los eventos `Closed` y el fallo de `StartAsync` activan un único bucle externo, protegido por un lock/semaforo, que aplica la misma configuración de backoff exponencial y jitter ya validada para el token. El bucle respeta el `CancellationToken` del Worker; al detenerse llama `StopAsync`/`DisposeAsync` con cancelación controlada.
+`WithAutomaticReconnect` cubre pérdidas posteriores a una conexión. Un único bucle externo cubre fallo inicial y agotamiento con backoff/jitter. Los motivos `Replaced`, `CredentialsRejected` y `Stopping` son terminales: reemplazo no reconecta automáticamente, revocación no reintenta agresivamente y detención cierra controladamente; sólo una pérdida transitoria reconecta. Esto evita reemplazos en cadena.
 
 `AccessTokenProvider` consulta `IAgentTokenProvider` por cada negociación o reconexión. Su renovación anticipada cubre tokens expirados; un 401/403 o `InvalidOperationException` de credenciales pasa a `CredentialsRejected`, registra un mensaje seguro y espera cambio de opciones o reinicio controlado en vez de reintentar agresivamente. Red, timeout, 5xx y desconexiones son transitorios. Al agotarse los reintentos internos de SignalR, el bucle externo retoma con backoff.
 
@@ -70,7 +72,7 @@ Alternativa considerada: dejar toda la recuperación en `WithAutomaticReconnect`
 
 Contracts añadirá DTOs públicos mínimos, por ejemplo `AgentPingRequest(CorrelationId, RequestedAtUtc)` y `AgentPong(CorrelationId, RespondedAtUtc)`, y un resultado administrativo sin ConnectionId. El servicio de Ping genera un `Guid` de correlación y guarda un `TaskCompletionSource` por correlación con timeout configurado y acotado. Envía `Ping` a la ConnectionId interna vigente a través de `IHubContext`; el Agent registra un handler `Ping` que retorna/envía `Pong` con el mismo identificador. El Hub delega `Pong` al servicio, que acepta sólo correlaciones pendientes de la conexión activa correspondiente.
 
-Se propone `POST /agents/{agentId}/ping`, protegido por `AdminOnly`, para una prueba operacional directa. La respuesta propuesta es `200 OK` con un resultado explícito `{ correlationId, requestedAtUtc, respondedAtUtc, status }` para Pong o timeout; `404` cuando no hay agente conectado. Esto no usa el ping/keep-alive nativo de SignalR, que sólo detecta salud del transporte y no confirma que el Agent procese código.
+`POST /agents/{agentId}/ping` queda protegido por `AdminOnly`: 200 para Pong, 404 para agente ausente y 504 para timeout, sin desconectar al Agent. El timeout por defecto es 10 segundos, configurable entre 1 y 60. La API calcula `roundTripMs` con reloj monotónico propio; `requestedAtUtc`, `respondedAtUtc` y `receivedAtUtc` son informativos y no se usan para latencia.
 
 Alternativa considerada: `IHubContext.Clients.Client(...).InvokeAsync`. La API no puede invocar métodos cliente con respuesta directa mediante ese mecanismo; el correlacionador Pong mantiene el protocolo simple sin crear un bus de comandos.
 
@@ -96,9 +98,3 @@ Una prueba de integración arrancará la API de pruebas en Kestrel local con con
 3. Añadir cliente SignalR y servicio de ciclo de vida al Agent reutilizando `IAgentTokenProvider`; conectar Ping/Pong y cierre cooperativo.
 4. Ejecutar pruebas unitarias, API y una integración SignalR local; verificar logs sin secretos y escenarios de reemplazo, timeout, token inválido y revocación.
 5. Desplegar primero una sola API y un Agent de prueba con WSS; verificar `/agents`, Ping y una revocación. Rollback: desplegar la versión anterior; no hay datos ni migraciones que revertir.
-
-## Decisiones que requieren confirmación antes de implementar
-
-- Confirmar el endpoint recomendado `POST /agents/{agentId}/ping` y su semántica propuesta: `200` tanto para Pong como timeout con `status`, y `404` si el Agent no está conectado. Si se prefiere que timeout sea `504 Gateway Timeout`, se ajustarán contrato, pruebas y clientes administrativos.
-- Confirmar el timeout inicial recomendado de Ping (10 segundos, configurable entre 1 y 60) y que esta etapa use cierre cooperativo más invalidación, dado que SignalR no ofrece aborto remoto directo desde `IHubContext`.
-- Confirmar que la revocación de una conexión ya establecida se aplica cuando `IOptionsMonitor` notifica el cambio; con proveedores sin reload seguirá requiriendo reinicio/redespliegue, coherente con la Etapa 2.

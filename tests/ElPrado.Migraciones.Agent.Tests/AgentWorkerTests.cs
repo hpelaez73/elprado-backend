@@ -1,4 +1,5 @@
 using ElPrado.Migraciones.Agent.Infrastructure;
+using ElPrado.Migraciones.Agent.Communication;
 using ElPrado.Migraciones.Agent.Workers;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -56,6 +57,28 @@ public sealed class AgentWorkerTests
         await host.StopAsync();
 
         await signals.Stopped;
+    }
+
+    [Fact]
+    public async Task Worker_starts_and_stops_the_connection()
+    {
+        var connection = new ConnectionStub();
+        using var loggerFactory = LoggerFactory.Create(_ => { });
+        var worker = new AgentWorker(loggerFactory.CreateLogger<AgentWorker>(), connection);
+        await worker.StartAsync(CancellationToken.None);
+        await connection.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await worker.StopAsync(CancellationToken.None);
+        Assert.True(connection.Stopped);
+        worker.Dispose();
+    }
+
+    private sealed class ConnectionStub : IAgentHubConnectionService
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public bool Stopped { get; private set; }
+        public Task StartAsync(CancellationToken cancellationToken) { Started.TrySetResult(); return Task.CompletedTask; }
+        public Task StopAsync(CancellationToken cancellationToken) { Stopped = true; return Task.CompletedTask; }
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
     private static IHost CreateHost(LifecycleSignals signals)
