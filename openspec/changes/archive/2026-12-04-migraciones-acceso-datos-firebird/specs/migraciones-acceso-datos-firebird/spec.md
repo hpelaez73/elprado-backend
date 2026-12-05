@@ -55,11 +55,11 @@ API y Agent SHALL comprobar la disponibilidad de su respectiva base mediante `SE
 
 #### Scenario: Base de datos disponible
 - **WHEN** la consulta básica concluye correctamente antes del timeout de comando
-- **THEN** la disponibilidad Firebird se informa como saludable
+- **THEN** la disponibilidad Firebird se informa como saludable y la API responde HTTP 200 en `GET /health/ready` anónimo
 
 #### Scenario: Base de datos temporalmente inaccesible
 - **WHEN** la consulta básica falla por conexión, autenticación, timeout u otro error de acceso
-- **THEN** se informa la indisponibilidad clasificada sin credenciales y, en el Agent, SignalR continúa o se recupera independientemente
+- **THEN** la API responde HTTP 503 en `GET /health/ready` anónimo y el Agent informa localmente la indisponibilidad sin credenciales mientras SignalR continúa o se recupera independientemente
 
 ### Requirement: Clasificación extensible de errores de datos
 Los diagnósticos de acceso a datos SHALL clasificar como mínimo indisponibilidad, autenticación fallida, timeout, conflicto de bloqueo, violación de restricción, incompatibilidad de esquema y error desconocido. La clasificación SHALL conservar la causa técnica para diagnóstico seguro sin filtrar credenciales ni cadenas completas.

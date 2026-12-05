@@ -40,4 +40,14 @@ public sealed class HealthEndpointTests : IClassFixture<MigrationApiFactory>
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Null(client.DefaultRequestHeaders.Authorization);
     }
+
+    [Fact]
+    public async Task Get_health_ready_returns_service_unavailable_when_repository_is_not_reachable()
+    {
+        using var client = _factory.CreateClient();
+
+        var response = await client.GetAsync("/health/ready");
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+    }
 }

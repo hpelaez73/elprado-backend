@@ -44,7 +44,7 @@ Alternativa considerada: intentar conectarse durante `ValidateOnStart`. Se desca
 
 ### Sonda de conectividad y health checks
 
-La API tendrá un `IHealthCheck` específico que solicita una conexión ordinaria al repositorio y ejecuta `SELECT 1 FROM RDB$DATABASE` con `CommandDefinition`, timeout ordinario y cancelación del Health Check. Se etiquetará para diferenciar el chequeo de disponibilidad Firebird de la liveness. `/health` conservará ruta, anonimato y códigos estándar: el estado Firebird unhealthy retornará 503.
+La API tendrá un `IHealthCheck` específico que solicita una conexión ordinaria al repositorio y ejecuta `SELECT 1 FROM RDB$DATABASE` con `CommandDefinition`, timeout ordinario y cancelación del Health Check. Los Health Checks estándar de ASP.NET Core usarán tags o predicados: `GET /health` seleccionará sólo liveness sin dependencias externas y `GET /health/ready` seleccionará la comprobación del repositorio. Ambos serán anónimos. Con el proceso operativo, `/health` responderá 200 aunque Firebird esté inaccesible; `/health/ready` responderá 200 si Firebird está disponible y 503 si no lo está. El inicio de la API no dependerá de Firebird.
 
 El Agent tendrá la misma capacidad de sonda local mediante su factoría, invocable y testeable sin un servicio de sondeo paralelo. Mientras no exista un contrato de telemetría de base de datos, el resultado quedará como diagnóstico local y no alterará `IAgentHubConnectionService`, el Worker ni la autenticación. Esto satisface el aislamiento entre disponibilidad Firebird y comunicación SignalR, y deja una futura integración en el protocolo para una etapa dedicada.
 
@@ -52,7 +52,7 @@ Alternativa considerada: publicar un estado Firebird por SignalR ahora. Se desca
 
 ### Errores, Dapper y transacciones
 
-Una clasificación interna con categorías `DatabaseUnavailable`, `DatabaseAuthenticationFailed`, `DatabaseTimeout`, `DatabaseLockConflict`, `DatabaseConstraintViolation`, `DatabaseSchemaMismatch` y `DatabaseUnknown` traducirá excepciones del proveedor y conservará la excepción original para logs diagnósticos seguros. Las reglas exactas de códigos Firebird serán centralizadas y cubiertas con pruebas de clasificación; cualquier código no reconocido será desconocido.
+Una clasificación interna pequeña con categorías `DatabaseUnavailable`, `DatabaseAuthenticationFailed`, `DatabaseTimeout`, `DatabaseLockConflict`, `DatabaseConstraintViolation`, `DatabaseSchemaMismatch` y `DatabaseUnknown` traducirá excepciones del proveedor. Se evitarán duplicaciones innecesarias entre API y Agent sin agregar proyectos ni acoplarlos entre sí. Las reglas de códigos Firebird se cubrirán con pruebas y cualquier código no reconocido será desconocido. La causa original puede conservarse internamente, pero no se registrará sin sanitizar: mensajes, excepciones internas y propiedades del proveedor pueden contener información de conexión. Los logs y respuestas sólo incluirán datos seguros y nunca secretos ni cadenas completas.
 
 Los vertical slices futuros serán dueños de sus conexiones y límites de transacción. Ejecutarán comandos Dapper asíncronos mediante `CommandDefinition`, con `CancellationToken`, valores parametrizados, alias de columnas y transacción explícita si aplica. Nunca esperarán SignalR con una transacción abierta. No se fijan aún aislamiento ni un administrador de transacciones.
 
@@ -76,6 +76,6 @@ Las pruebas usarán factorías/sondas sustituibles o conexiones de prueba que fa
 
 1. Agregar paquetes, opciones tipadas, documentación de configuración y validación sin conexiones de arranque.
 2. Implementar factorías y clasificador en cada proceso, con pruebas de construcción, apertura cancelada/fallida y variantes de pooling.
-3. Implementar la sonda SQL y registrar el Health Check del repositorio en API; agregar diagnóstico local del Agent sin tocar SignalR.
+3. Implementar la sonda SQL y seleccionar con tags o predicados liveness en `/health` y readiness en `/health/ready`; agregar diagnóstico local del Agent sin tocar SignalR.
 4. Ejecutar restore, build y pruebas de API/Agent sin Firebird; si hay una base efímera disponible, ejecutar la prueba de conectividad opcional.
 5. Desplegar configurando las cadenas únicamente en el entorno. Rollback: quitar la versión; no hay cambios de esquema, datos ni contexto persistente que revertir.

@@ -9,7 +9,7 @@ API y Agent ya disponen de ejecución, autenticación y comunicación SignalR, p
 - Incorporar acceso Firebird asíncrono y de ciclo de vida acotado en API y Agent, con una factoría propia en cada proceso y sin dependencias al acceso a datos del ERP.
 - Agregar configuración Firebird tipada y validada, con timeouts para conexión, comandos ordinarios y, sólo en Agent, futuros comandos de migración; documentar las variables de entorno para las cadenas de conexión.
 - Incorporar las modalidades de conexión ordinaria con pooling y sesión dedicada de migración sin pooling en Agent, derivadas de la misma cadena local.
-- Agregar una comprobación `SELECT 1 FROM RDB$DATABASE` para distinguir la disponibilidad de Firebird de la liveness del proceso, e integrarla con el health check existente de API y el seguimiento ya existente del Agent sin alterar su conectividad SignalR.
+- Mantener `GET /health` para liveness sin dependencias externas y agregar `GET /health/ready` para comprobar el repositorio mediante `SELECT 1 FROM RDB$DATABASE`; conservar el diagnóstico local del Agent independiente de SignalR.
 - Definir convenciones y una clasificación extensible para errores de acceso a datos, transacciones explícitas y uso seguro/asíncrono de Dapper.
 - Añadir las pruebas unitarias y de integración necesarias sin requerir una instancia Firebird activa para las pruebas existentes.
 
@@ -21,7 +21,7 @@ API y Agent ya disponen de ejecución, autenticación y comunicación SignalR, p
 
 ### Capacidades modificadas
 
-- `migraciones-base-runtime`: El endpoint de salud de la API pasa a informar la disponibilidad del repositorio Firebird, preservando su ruta y semántica de liveness del proceso.
+- `migraciones-base-runtime`: La API conserva la liveness en `/health` y agrega readiness del repositorio en `/health/ready`, ambos anónimos.
 
 ## Impacto
 

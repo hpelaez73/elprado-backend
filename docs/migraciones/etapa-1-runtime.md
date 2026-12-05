@@ -2,6 +2,22 @@
 
 Los proyectos de Migraciones se ejecutan con .NET 7 y no requieren Firebird, una API remota ni Seq para iniciar.
 
+## Configuración Firebird externa
+
+Las cadenas Firebird son obligatorias, se proporcionan fuera del repositorio y no se abren durante el inicio. No versionar cadenas, usuarios ni contraseñas en `appsettings*.json`.
+
+```powershell
+$env:ConnectionStrings__MigrationRepository = 'Database=/ruta/repositorio.fdb;DataSource=servidor;User=usuario;Password=secreto;'
+$env:MigrationRepository__ConnectionTimeoutSeconds = '15'
+$env:MigrationRepository__CommandTimeoutSeconds = '30'
+$env:ConnectionStrings__LocalDatabase = 'Database=/ruta/local.fdb;DataSource=localhost;User=usuario;Password=secreto;'
+$env:LocalDatabase__ConnectionTimeoutSeconds = '15'
+$env:LocalDatabase__CommandTimeoutSeconds = '30'
+$env:LocalDatabase__MigrationCommandTimeoutSeconds = '300'
+```
+
+La API sólo usa `MigrationRepository`; el Agent sólo usa `LocalDatabase`, sin duplicar su identidad. Las conexiones ordinarias usan pooling; el Agent reserva la conexión dedicada sin pooling para una futura migración.
+
 ## Restaurar y compilar
 
 Desde la raíz del repositorio, ejecutar:

@@ -52,6 +52,8 @@ public sealed class AgentSignalRIntegrationTests
         const string hash = "pbkdf2-sha512-v1$210000$zhIhjpOMU2YPLMduVgOBWQ==$LRft2ZDzcWv5F6A0MnFp3QA81Pv6BcC/7hz2QEQO/+E=";
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
+            ["ConnectionStrings:MigrationRepository"] = "Database=unused;DataSource=localhost;User=SYSDBA;Password=unused;",
+            ["MigrationRepository:ConnectionTimeoutSeconds"] = "1",
             ["MigrationAuthentication:Jwt:Issuer"] = "integration",
             ["MigrationAuthentication:Jwt:Audience"] = "integration",
             ["MigrationAuthentication:Jwt:SigningKey"] = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",

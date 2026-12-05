@@ -3,6 +3,8 @@ using System.Text;
 using System.Threading.RateLimiting;
 using ElPrado.Migraciones.Api.Authentication;
 using ElPrado.Migraciones.Api.Agents;
+using ElPrado.Migraciones.Api.Features.Health;
+using ElPrado.Migraciones.Api.Infrastructure.Firebird;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -17,6 +19,12 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddMigrationApiServices(this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddOptions<MigrationRepositoryOptions>()
+            .Bind(configuration.GetSection(MigrationRepositoryOptions.SectionName))
+            .Configure(options => options.ConnectionString = configuration.GetConnectionString("MigrationRepository") ?? string.Empty)
+            .Validate(options => { try { options.Validate(); return true; } catch { return false; } }, "La configuración Firebird del repositorio es inválida.")
+            .ValidateOnStart();
+        services.AddSingleton<IRepositoryConnectionFactory, RepositoryConnectionFactory>();
         services.AddOptions<MigrationAuthenticationOptions>()
             .Bind(configuration.GetSection(MigrationAuthenticationOptions.SectionName))
             .Validate(options => { try { options.Validate(); return true; } catch { return false; } }, "La configuración de autenticación de Migraciones es inválida.")
@@ -81,7 +89,9 @@ public static class DependencyInjection
         });
         services.AddEndpointsApiExplorer();
         services.AddSwaggerGen();
-        services.AddHealthChecks();
+        services.AddHealthChecks()
+            .AddCheck("liveness", () => Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult.Healthy(), tags: new[] { "live" })
+            .AddCheck<RepositoryHealthCheck>("migration-repository", tags: new[] { "ready" });
         services.AddSignalR();
         services.AddSingleton<IAgentConnectionRegistry, AgentConnectionRegistry>();
         services.AddSingleton<IAgentPingService, AgentPingService>();
