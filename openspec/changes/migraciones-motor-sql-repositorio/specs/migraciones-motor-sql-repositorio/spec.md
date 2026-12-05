@@ -2,72 +2,79 @@
 
 ## Purpose
 
-Proveer un repositorio Firebird central autónomo para migraciones que conserve sus metadatos, integridad y contratos distribuidos sin dependencias funcionales de JK3.
+Proveer un repositorio Firebird central autónomo para scripts oficiales de Migraciones, con integridad relacional, trazabilidad durable e instalación comprobable sin dependencias JK3.
 
 ## ADDED Requirements
 
-### Requirement: Repositorio central instalable y autónomo
-El repositorio SHALL disponer de un conjunto versionado de scripts de instalación, autónomo de JK3 y ejecutable en una base Firebird nueva. SHALL crear dominios, excepciones, tablas, restricciones, secuencias, procedimientos y datos iniciales en el orden documentado, sin credenciales ni ejecución automática al iniciar la API.
+### Requirement: Instalación SQL autónoma y compatible
+El repositorio SHALL instalarse mediante scripts versionados ejecutables con `isql` en una base Firebird 3/Dialect 3 descartable. SHALL documentar el orden de dominios, excepciones, esquema, triggers y datos iniciales, separar comandos `isql` de SQL y no requerir ni crear objetos JK3. La API SHALL NOT ejecutar instalación automáticamente.
 
-#### Scenario: Instalación en una base nueva
-- **WHEN** un administrador ejecuta el instalador documentado contra una base Firebird vacía compatible
-- **THEN** se crea el motor del repositorio sin requerir tablas, procedimientos, generadores ni datos de JK3
+#### Scenario: Instalación en base vacía
+- **WHEN** un operador ejecuta el instalador documentado contra una base Firebird compatible vacía
+- **THEN** se crea el repositorio y sus datos iniciales sin tablas, procedimientos, generadores, usuarios ni roles JK3
 
-#### Scenario: Inicio de la API
-- **WHEN** la API de Migraciones inicia
-- **THEN** no ejecuta automáticamente scripts de instalación ni modifica el esquema del repositorio
+#### Scenario: Inicio de API
+- **WHEN** inicia la API de Migraciones
+- **THEN** no instala scripts ni modifica el esquema del repositorio
 
-### Requirement: Catálogo oficial e inmutable de una migración publicada
-El repositorio SHALL conservar para cada migración publicada un identificador único, origen, identidad autenticada de la API, OpenSpec Change opcional, sentencias ordenadas, objetos afectados, hashes oficiales resultantes y resoluciones de conflicto utilizadas. Una vez confirmada, su composición SHALL ser inmutable.
+### Requirement: Tipos y autoría persistente
+El repositorio SHALL usar tipos documentados compatibles con Firebird 3/Dialect 3, texto UTF8, hashes SHA-256 hexadecimales de 64 caracteres y timestamps UTC sin zona. SHALL persistir el autor como texto de hasta 255 caracteres obtenido de `NameIdentifier` o `sub`, sin FK a usuarios, token JWT ni eliminación automática del historial.
 
-#### Scenario: Publicación confirmada
-- **WHEN** un futuro caso de uso confirma una publicación válida dentro de una transacción
-- **THEN** persiste íntegramente la cabecera, sus sentencias en orden, objetos, hashes y resoluciones de esa publicación
+#### Scenario: Autor autenticado válido
+- **WHEN** una operación futura recibe una identidad JWT no vacía de hasta 255 caracteres
+- **THEN** el repositorio puede conservar exactamente esa identidad como autor histórico independiente de tablas de usuarios
 
-#### Scenario: Intento de alterar una migración confirmada
-- **WHEN** un consumidor intenta modificar la composición de una migración ya confirmada
-- **THEN** el repositorio rechaza la modificación y preserva el contenido originalmente auditado
+#### Scenario: Autor no persistible
+- **WHEN** falta la identidad JWT o excede 255 caracteres
+- **THEN** la operación futura rechaza la solicitud antes de persistir contenido oficial
 
-### Requirement: Integridad de hashes y conflictos
-El repositorio SHALL mantener un único hash oficial por tipo y nombre de objeto, registrar resoluciones de conflicto vinculables a una migración y exigir que la confirmación revalide todos los hashes relevantes contra el estado oficial vigente, no sólo los objetos con conflicto declarado.
+### Requirement: Script oficial inmutable
+El repositorio SHALL considerar publicado un script cuando la transacción central confirma su cabecera, sentencias y publicación durable vinculada. SHALL NOT usar estados `BORRADOR`, `APROBADO` ni `RECHAZADO`, y SHALL impedir modificar o borrar cabecera, sentencias, objetos declarados y auditorías de ese script mediante triggers y privilegios SQL.
 
-#### Scenario: Hash modificado durante la preparación
-- **WHEN** un hash oficial relevante cambia entre la preparación y la confirmación de una publicación
-- **THEN** la confirmación falla sin persistir una migración parcial y requiere un nuevo diagnóstico explícito
+#### Scenario: Confirmación central
+- **WHEN** una transacción central válida confirma un script y su operación de publicación
+- **THEN** el script queda identificado como oficial sin requerir un estado de aprobación adicional
 
-#### Scenario: Resolución utilizada
-- **WHEN** una publicación incorpora una resolución válida de conflicto
-- **THEN** queda vinculada duraderamente a la migración confirmada y conserva el hash oficial sobre el que fue declarada
+#### Scenario: Alteración de contenido oficial
+- **WHEN** un consumidor intenta actualizar, borrar o agregar contenido a un script publicado
+- **THEN** el repositorio rechaza la operación y conserva el contenido originalmente confirmado
 
-### Requirement: Trazabilidad por entorno y reconciliación distribuida
-El repositorio SHALL identificar los entornos sin almacenar cadenas de conexión, conservar el historial de migraciones aplicadas y los cambios pendientes por entorno, y representar duraderamente cada publicación central confirmada con su origen, auditorías locales incluidas, estado de consolidación y resultado para permitir su reconciliación posterior.
+### Requirement: Integridad de objetos, hashes y resoluciones
+El repositorio SHALL conservar un único hash oficial vigente por tipo y nombre de objeto. SHALL representar una alta sin hash previo mediante ausencia de hash anterior, una baja mediante ausencia de hash resultante y la eliminación del hash vigente, y una modificación con ambos hashes. Una resolución SHALL dejar de ser válida cuando cambie su hash base; su historial SHALL conservarse.
 
-#### Scenario: Desconexión después de la publicación central
-- **WHEN** la publicación central se confirma y se interrumpe la comunicación antes de registrar la consolidación local
-- **THEN** el repositorio conserva información suficiente para que un proceso posterior identifique y reconcilie la operación sin duplicar la publicación
+#### Scenario: Alta concurrente de objeto sin hash
+- **WHEN** dos publicaciones futuras intentan crear el primer hash oficial del mismo objeto
+- **THEN** la unicidad SQL permite confirmar como máximo una y la otra requiere nuevo diagnóstico
 
-#### Scenario: Entornos iniciales
-- **WHEN** se instala el repositorio para la topología definida
-- **THEN** los entornos DEV, PROD_A y PROD_B pueden registrarse sin almacenar host, ruta, puerto, usuario ni contraseña
+#### Scenario: Resolución vencida
+- **WHEN** el hash oficial vigente deja de coincidir con el hash base de una resolución pendiente
+- **THEN** una publicación futura no puede consumir esa resolución sin una nueva validación explícita
 
-### Requirement: Contratos compatibles con el motor cliente
-El repositorio SHALL publicar metadatos compatibles para el futuro motor cliente: identificadores de scripts y entornos, tipo y nombre de objeto, hash, orden de ejecución, identificadores de auditoría, versión del motor cliente, reglas de exclusión y OpenSpec Change. SHALL conservar los tipos del motor original cuando no entren en conflicto con la autonomía de ElPrado.
+### Requirement: Revalidación requerida para publicación futura
+Una publicación futura SHALL revalidar dentro de la transacción central todos los hashes relevantes: ausencia para altas y coincidencia con el hash anterior para modificaciones, bajas y resoluciones. La falla de esa revalidación SHALL impedir la confirmación parcial. Este repositorio SHALL probar las restricciones SQL disponibles, sin implementar el servicio ni sus pruebas de concurrencia.
 
-#### Scenario: Consulta de migración pendiente
-- **WHEN** un futuro Agent solicita los metadatos de una migración pendiente para su base local
-- **THEN** recibe identificadores, orden y representación de hash coherentes con los que el motor cliente debe registrar
+#### Scenario: Hash modificado durante preparación
+- **WHEN** el estado oficial de un objeto cambia entre la preparación y la confirmación futura
+- **THEN** la publicación futura debe fallar y requerir nuevo diagnóstico sin registrar una migración parcial
 
-#### Scenario: Regla de exclusión
-- **WHEN** el repositorio distribuye una regla de exclusión registrada
-- **THEN** conserva tipo de objeto opcional, patrón y modalidad de coincidencia sin depender de catálogos JK3
+### Requirement: Publicación durable y consolidación independiente
+El repositorio SHALL registrar cada publicación central confirmada en `DB_PUBLICACIONES_MIGRACIONES` con operación única, script único, origen, autor, fecha UTC y consolidación `PENDIENTE` o `CONSOLIDADA`. SHALL registrar sus auditorías de origen en `DB_PUBLICACIONES_AUDITORIAS`, únicas por operación y auditoría. La ejecución por entorno SHALL conservarse separadamente y la reconciliación SHALL permanecer fuera de alcance.
 
-### Requirement: Exclusión de capacidades heredadas
-El repositorio SHALL excluir tablas de staging, usuarios y roles del motor original, clasificación por sistemas, procesos o empresas JK3, prerrequisitos y referencias transitivas a objetos JK3. La identidad histórica SHALL provenir de la autenticación de la API y las divergencias inesperadas SHALL requerir diagnóstico explícito, sin corrección automática durante despliegues.
+#### Scenario: Interrupción tras la confirmación central
+- **WHEN** se confirma la publicación central y falla la comunicación antes de la consolidación local
+- **THEN** permanece una operación durable pendiente que puede identificarse sin crear un segundo script
 
-#### Scenario: Dependencia heredada ausente
-- **WHEN** se instala o usa el repositorio adaptado sin el esquema JK3
-- **THEN** no intenta invocar ni consultar objetos externos de JK3
+#### Scenario: Consolidación válida
+- **WHEN** la misma operación confirma su consolidación local
+- **THEN** el repositorio registra únicamente la transición permitida de `PENDIENTE` a `CONSOLIDADA` sin alterar el contenido oficial
 
-#### Scenario: Divergencia inesperada
-- **WHEN** la validación detecta una divergencia que no corresponde a una migración conocida
-- **THEN** informa el diagnóstico y no aplica automáticamente DDL ni correcciones compensatorias
+### Requirement: Datos iniciales y administración operacional limitada
+El repositorio SHALL sembrar DEV, PROD_A y PROD_B sin cadenas de conexión ni credenciales. SHALL permitir únicamente cambios operacionales documentados —baja lógica de entorno, ejecución por entorno, pendientes, reglas de exclusión y consolidación válida— sin cambiar contenido oficial ni aplicar correcciones automáticas de divergencias.
+
+#### Scenario: Topología inicial
+- **WHEN** se completa la instalación
+- **THEN** existen los entornos iniciales sin host, puerto, ruta, usuario ni contraseña
+
+#### Scenario: Divergencia no conocida
+- **WHEN** un proceso futuro detecta una divergencia no asociada a una migración conocida
+- **THEN** informa el diagnóstico y no aplica DDL ni correcciones compensatorias automáticamente

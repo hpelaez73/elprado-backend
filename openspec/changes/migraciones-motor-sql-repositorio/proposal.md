@@ -2,22 +2,23 @@
 
 ## Motivo
 
-La API y los Agent ya poseen conectividad Firebird aislada, pero el repositorio central aún no tiene un motor SQL propio para conservar el catálogo de migraciones, sus hashes y su trazabilidad. Se requiere adaptar el comportamiento probado de FirebirdMigraciones sin trasladar sus dependencias de JK3, staging, usuarios ni prerrequisitos a ElPrado.
+Migraciones necesita un repositorio Firebird central, instalable y autónomo, que conserve el catálogo oficial de scripts y su integridad sin heredar dependencias de JK3. El modelo debe dejar una evidencia durable de cada publicación central para que una etapa posterior pueda consolidarla en su origen sin perder trazabilidad.
 
 ## Cambios
 
-- Definir el esquema instalable del repositorio central de migraciones bajo `database/migraciones/repository/`, autónomo de JK3 y apto para una base Firebird nueva.
-- Conservar y adaptar el catálogo de scripts, sentencias ordenadas, hashes oficiales, resoluciones de conflictos, entornos, historial por entorno, cambios pendientes, catálogo versionado del motor cliente y reglas de exclusión.
-- **BREAKING**: eliminar del diseño heredado las tablas `DB_SEMI_*`, usuarios/roles, clasificación JK3, prerrequisitos y todos los procedimientos, dominios y llamadas dependientes de JK3.
-- Delegar en futuros casos de uso .NET la preparación, selección, validación, publicación y orquestación; mantener en Firebird sólo persistencia, integridad y consultas/metadatos justificadamente transaccionales.
-- Incorporar una representación durable de la publicación central confirmada que permita reconciliar posteriormente su registro en el entorno de origen, sin usar staging.
-- Documentar los contratos de datos que el futuro motor cliente deberá respetar, sin implementar ese motor, endpoints, SignalR ni código C#.
+- Definir el motor SQL central: dominios y tipos compatibles con Firebird 3/Dialect 3, tablas, relaciones, restricciones, índices, excepciones justificadas, datos iniciales y documentación relacional.
+- Incorporar `DB_PUBLICACIONES_MIGRACIONES` y `DB_PUBLICACIONES_AUDITORIAS` como registros durables de una publicación central confirmada, con operación idempotente y consolidación local separada.
+- Eliminar el workflow JK3 `BORRADOR/APROBADO/RECHAZADO`: un script es oficial al confirmar la transacción central; su aplicación por entorno y la consolidación de origen son dimensiones independientes.
+- Proteger mediante restricciones, permisos documentados y triggers la inmutabilidad de la cabecera y las sentencias de un script publicado.
+- Definir el contrato de hashes, altas, bajas, conflictos y resoluciones para que una publicación futura revalide todo el estado relevante.
+- Definir instalación mediante `isql`, pruebas SQL descartables de instalación e integridad, y documentación del modelo.
+- **BREAKING**: excluir staging `DB_SEMI_*`, usuarios y roles SQL, clasificación JK3, prerrequisitos, procedimientos heredados y dependencias transitivas de JK3.
 
 ## Capacidades
 
 ### New Capabilities
 
-- `migraciones-motor-sql-repositorio`: Repositorio Firebird central instalable y autónomo que preserva catálogo, integridad, auditoría y contratos durables de las migraciones distribuidas.
+- `migraciones-motor-sql-repositorio`: Repositorio Firebird central autónomo que preserva scripts oficiales, hashes, publicaciones confirmadas e integridad relacional para Migraciones.
 
 ### Modified Capabilities
 
@@ -25,4 +26,4 @@ La API y los Agent ya poseen conectividad Firebird aislada, pero el repositorio 
 
 ## Impacto
 
-El cambio planifica nuevos scripts SQL y documentación bajo `database/migraciones/`; no modifica todavía código, contratos públicos, endpoints, SignalR, proyectos .NET ni bases existentes. La futura API usará su conexión exclusiva `MigrationRepository`, y los Agent continuarán aislados de las bases de otras instalaciones. El diseño se basa en FirebirdMigraciones `4e03c9608aeacb5ed8dee339f669fee54e343718` y debe validar su ejecución con Firebird 3/Dialect 3 antes de implementarse.
+El change producirá únicamente artefactos SQL, pruebas SQL y documentación bajo `database/migraciones/` en su etapa de implementación. No modifica ahora código .NET, endpoints, Dapper, SignalR, administración, reconciliación ni ejecución automática de migraciones; esas funcionalidades se mantienen en backlog posterior.

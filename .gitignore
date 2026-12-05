@@ -5,5 +5,5 @@
 *.Development.json
 appdata
 logs
-artifacts/migraciones-e2e/
+/artifacts/
 **/TestResults/
