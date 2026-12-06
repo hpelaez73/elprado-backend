@@ -7,3 +7,4 @@ appdata
 logs
 /artifacts/
 **/TestResults/
+*.[fF][dD][bB]
