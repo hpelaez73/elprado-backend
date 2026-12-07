@@ -26,4 +26,8 @@ El repositorio central ya define hashes SHA-256 y publicaciones confirmadas, per
 
 ## Impacto
 
+La alternativa B queda aprobada: extracción determinista y canonicalización versionada, UTF8 y SHA-256 en .NET. El SQL conserva separadas las referencias local, actual y oficial, sin actualizar la referencia local por DDL directo. La instalación deja la baseline pendiente y la auditoría activa; la inicialización funcional y los servicios distribuidos pertenecen al backlog. Se conservan `DB_VERSIONES_OBJETOS` para el motor y `DB_OBJETOS_DESCARTADOS` para decisiones operativas.
+
+La versión registrada para cada objeto interno es exclusivamente local, identificada por tipo y nombre. El vínculo con el catálogo central es lógico y no presupone una versión central equivalente; el contrato y la sincronización de versiones centrales requieren un change central posterior.
+
 La futura implementación se limitará a `database/migraciones/client/` y pruebas SQL descartables. No modifica ahora scripts centrales, C#, endpoints, SignalR, API/Agent, bases de prueba operativas ni contratos centrales. Requerirá una etapa posterior para el ejecutor, publicación y reconciliación distribuida.

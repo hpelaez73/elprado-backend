@@ -14,8 +14,8 @@ El motor SHALL instalarse con `isql` en Firebird 3/Dialect 3 sobre una base clie
 - **THEN** se conservan sin alteración los objetos y datos de negocio previos y se crean únicamente los objetos documentados del motor
 
 #### Scenario: Activación de auditoría
-- **WHEN** finaliza la instalación y baseline de hashes documentada
-- **THEN** la auditoría DDL queda activa después de excluir la creación de los propios objetos del motor
+- **WHEN** finaliza la instalación SQL
+- **THEN** la auditoría queda activa y la baseline permanece pendiente hasta su inicialización funcional y validación posteriores
 
 ### Requirement: Auditoría DDL autónoma y transaccional
 El motor SHALL registrar de manera autónoma los DDL de negocio auditables con evento, tipo, nombre, texto SQL, fecha, identidad nativa Firebird y `OPENSPEC_CHANGE` opcional. SHALL respetar exclusiones y la marca de migración, no depender de usuario aplicativo, API ni Agent, y revertir su evidencia junto con la transacción DDL que se revierte.
@@ -53,6 +53,31 @@ El motor SHALL mantener un bloqueo lógico persistente, exclusivo por base y aso
 #### Scenario: Agente desconectado
 - **WHEN** el agente que poseía un bloqueo se desconecta o cae
 - **THEN** el bloqueo permanece visible para diagnóstico hasta que un flujo autorizado determine su recuperación
+
+### Requirement: Baseline inicializada antes de operar
+El motor SHALL distinguir instalación e inicialización y conservar su estado explícito. Publicaciones y despliegues futuros SHALL rechazar una baseline pendiente. La auditoría SHALL estar activa durante la inicialización y cualquier interferencia SHALL impedir su confirmación hasta revalidar.
+
+#### Scenario: DDL concurrente con baseline
+- **WHEN** un DDL auditable ocurre durante la captura inicial
+- **THEN** queda registrado y la inicialización no se confirma sin incorporar o resolver el cambio
+
+### Requirement: Referencias estructurales diferenciadas
+El contrato SHALL distinguir `HASH_LOCAL`, `HASH_ACTUAL` y `HASH_OFICIAL`. Un DDL directo SHALL NOT actualizar automáticamente `HASH_LOCAL`. Las auditorías posteriores a una publicación SHALL permanecer pendientes y no SHALL suponerse reconstruibles estados intermedios sin evidencia.
+
+#### Scenario: Cambio posterior a publicación
+- **WHEN** se consolida una publicación y existen auditorías posteriores para el mismo objeto
+- **THEN** se registra la referencia publicada y sólo las auditorías incluidas, conservando las posteriores pendientes
+
+### Requirement: Versiones del motor y descartes
+El motor SHALL conservar `DB_VERSIONES_OBJETOS` para versiones exclusivamente locales de sus propios objetos, identificadas por tipo y nombre, y `DB_OBJETOS_DESCARTADOS` para decisiones operativas distintas de exclusiones configuradas. La relación con el catálogo central SHALL ser lógica y SHALL NOT suponer una versión central equivalente ni implementar sincronización versionada; su contrato requiere un change central posterior.
+
+#### Scenario: Referencia a objeto interno
+- **WHEN** se registra una versión de objeto del motor
+- **THEN** su identidad es distinguible del historial y hashes de objetos de negocio
+
+#### Scenario: Catálogo central sin versión equivalente
+- **WHEN** se compara una versión interna local con los catálogos centrales actuales
+- **THEN** se conserva como versión local y no se infiere equivalencia ni sincronización con una versión central inexistente
 
 ### Requirement: Historial local y consolidación idempotente
 El motor SHALL conservar la migración aplicada, sus objetos, hashes pertinentes, omisiones y fecha. SHALL admitir que una publicación central confirmada se consolide localmente de manera idempotente por identidad de operación, script oficial e identificadores exactos de auditorías, sin repetir DDL de origen.

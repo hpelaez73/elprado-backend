@@ -16,7 +16,7 @@ El original usa `HASH()` sin algoritmo en `SPDB_CREAR_HASH_OBJETO`; Firebird 3 d
 
 **No objetivos:**
 
-- Crear scripts SQL, ejecutar pruebas sobre bases operativas, código C#, API, SignalR, publicación, selección/optimización, ejecutor o reconciliación.
+- Ejecutar pruebas sobre bases operativas, crear código C#, API, SignalR, publicación, selección/optimización, ejecutor o reconciliación. Los scripts SQL cliente y sus pruebas descartables sí forman parte de este cambio.
 - Alterar el motor central, su contrato SHA-256 o la arquitectura de proyectos.
 
 ## Decisiones
@@ -25,7 +25,7 @@ El original usa `HASH()` sin algoritmo en `SPDB_CREAR_HASH_OBJETO`; Firebird 3 d
 
 La implementación futura se alojará en `database/migraciones/client/`: `install.sql`, `domains.sql`, `exceptions.sql`, `schema.sql`, `procedures.sql`, `triggers.sql` y `seed.sql`; se justifica además `canonicalizacion.md` para fijar formato y cobertura de hashes. `install.sql` ejecutará, con `isql`, dominios → excepciones → esquema → procedimientos → triggers inactivos/activos → seed → `COMMIT`. Usará Dialect 3; textos de metadatos serán UTF8 y hashes/UUID ASCII, incluso cuando la base sea ISO8859_1.
 
-La instalación crea primero las tablas y datos de configuración, realiza baseline inicial de hashes mediante el flujo documentado y sólo entonces activa `DDL_AUDITAR_DB`; sus propios DDL se excluyen por fase de activación, no por un bypass persistente. No almacena rutas ni credenciales; la identidad de entorno es DEV/PROD_A/PROD_B, sin conexión remota.
+La instalación crea los objetos y activa la auditoría antes de admitir DDL de negocio; requiere ventana de mantenimiento o exclusión efectiva de otras conexiones hasta confirmar su activación. Deja `DB_CONFIGURACIONES` en `PENDIENTE`, no inicializada. Un flujo futuro toma una instantánea consistente, detecta auditorías concurrentes y sólo confirma `INICIALIZADA` tras validar baseline y ausencia de cambios no incorporados; ante interferencia reintenta. Publicación y despliegue requieren estado inicializado. No almacena rutas ni credenciales.
 
 ### D2. Modelo relacional propuesto y clasificación de tablas
 
@@ -37,24 +37,50 @@ La instalación crea primero las tablas y datos de configuración, realiza basel
 | `DB_BLOQUEO_DEPLOY` | Rediseñar: una sola fila con PK constante, `ID_OPERACION` ASCII único, propietario técnico/fecha y estado diagnóstico; sin FK a usuarios ni TTL liberador. |
 | `DB_AUDITORIA_CAMBIOS` | Conservar: identity nativa, evento/tipo/nombre, SQL BLOB UTF8, fecha, `CURRENT_USER` y contexto SYSTEM; `NOMBRE_CHANGE` opcional; sin `COD_USUARIO_DB`. Índices para pendientes/objeto. |
 | `DB_HASHES_OBJETOS` | Conservar: `UNIQUE(tipo,nombre)`, SHA-256 ASCII, versión/cobertura canónica y fecha. Ausencia representa baja/inexistencia. |
-| `DB_VERSIONES_OBJETOS` | Simplificar o fusionar con historial de migración tras confirmar que no duplica hashes e historial; ninguna tabla física adicional se aprobará sin esa demostración. |
+| `DB_VERSIONES_OBJETOS` | Conservar: registra una versión exclusivamente local por identidad `(tipo,nombre)` de cada objeto interno del motor, separada del historial y hashes de negocio. La relación con `DB_OBJETOS_CLIENTE` y `DB_CAMBIOS_OBJETOS_CLIENTES` centrales es lógica, sin FK entre bases. El catálogo central actual no define una versión equivalente: no se infiere correspondencia ni sincronización; su contrato requiere un change central posterior. |
 | `DB_CONFIGURACIONES` | Conservar con PK singleton: entorno y versión de baseline, sin usuario/credencial. |
 | `DB_REGLAS_EXCLUSION` | Conservar local y directa, con PK identity, tipo/nombre o patrón justificado, activo y descripción; sin réplica/staging. |
-| `DB_OBJETOS_DESCARTADOS` | Conservar sólo si se diferencia de una exclusión local permanente; de hacerlo, PK `(tipo,nombre)` y sin usuario. Si no, fusionar justificadamente con reglas. |
+| `DB_OBJETOS_DESCARTADOS` | Conservar provisionalmente, PK `(tipo,nombre)`, sin usuario; decisión operativa específica distinta de reglas configuradas. Su descarte, recuperación y auditoría requieren análisis completo antes de cualquier propuesta de fusión y aprobación explícita. |
 | `DB_SEMI_*`, `DB_USUARIOS`, `DB_ROLES_USUARIOS`, `DB_PREREQUISITOS_LOC` | Eliminar: staging, autenticación, autorización, sincronización y prerrequisitos quedan fuera del diseño. |
 
 Las FKs son únicamente internas: detalles y omisiones hacia migración. No habrá FK a repositorio, usuarios, bases remotas ni archivos. Los índices finales cubrirán búsqueda por operación, auditorías pendientes y `(tipo,nombre)`; se precisarán en implementación con pruebas de plan/volumen.
 
 ### D3. Procedimientos originales
 
-| Clasificación | Procedimientos |
-|---|---|
-| Conservar/simplificar | `SPDB_CREAR_HASH_OBJETO` (sólo extracción canónica), `SPDB_EXISTE_OBJETO_DB`, `SPDB_ESTADO_BLOQUEO_DEPLOY`, `SPDB_LIBERAR_BLOQUEO_DEPLOY`, activar/desactivar `EN_MIGRACION` si su interfaz sigue siendo necesaria. |
-| Trasladar a .NET | `SPDB_INICIAR_MIGRACION`, `SPDB_FINALIZAR_MIGRACION`, `SPDB_REGISTRAR_MIGRACION_LOCAL`, `SPDB_OPTIMIZAR_CAMBIOS_LOC`, `SPDB_LISTAR_CAMBIOS_PENDIENTES`, armado/listado de selecciones, notificaciones y resumen. |
-| Eliminar | login, usuarios/roles, todos los `CARGAR_SEMI_*`, diferencias/sincronizaciones, selección/cancelación, prerequisitos, configuración de usuario y notificación basada en eventos. |
-| Requiere análisis adicional | `SPDB_SPLIT_OBJETOS_DB`, `SPDB_MARCAR_VERSION_OBJETO`, descarte, configuración de entorno y tipos DDL: se decidirán sólo al cerrar el modelo final y casos de interoperabilidad. |
+Inventario individual: C = conservar, S = simplificar, N = trasladar funcionalidad a .NET futuro, E = eliminar, A = análisis adicional. La clasificación no autoriza perder reglas de negocio.
+
+| Procedimiento `SPDB_` | Clase | Procedimiento `SPDB_` | Clase |
+|---|---|---|---|
+| SPLIT_OBJETOS_DB | A | CREAR_HASH_OBJETO | S |
+| LIMPIAR_BLOQUEO_EXPIRADO | E | INICIAR_MIGRACION | N |
+| FINALIZAR_MIGRACION | N | ACTIVAR_EN_MIGRACION | S |
+| DESACTIVAR_EN_MIGRACION | S | LISTAR_MIGRACIONES | S |
+| LISTAR_OBJETOS_MIGRACION | S | ARMAR_SCRIPTS_APLICADOS | N |
+| LOGIN_USUARIO | E | LISTAR_CAMBIOS_PENDIENTES | S |
+| CARGAR_SEMI_USUARIOS_ROLES | E | DIFERENCIAS_USUARIOS_ROLES | E |
+| SINCRONIZAR_USUARIOS | E | CARGAR_SEMI_OBJETOS | E |
+| DIFERENCIAS_OBJETOS | N | MARCAR_VERSION_OBJETO | S |
+| OPTIMIZAR_CAMBIOS_LOC | N | CARGAR_SEMI_CAMBIOS_LOC | E |
+| ALTERNAR_SELECCION_LOC | N | FINALIZAR_SELECCION_LOC | N |
+| LISTAR_SELECCION_LOC | N | REGISTRAR_MIGRACION_LOCAL | N |
+| CONFIGURAR_ENTORNO | S | CONFIGURAR_USUARIO_DEF | E |
+| OBTENER_CONFIGURACION | S | NOTIFICAR_CAMBIOS_CLIENTE | N |
+| NOTIFICAR_MIGRACIONES | N | ESTADO_BLOQUEO_DEPLOY | S |
+| LIBERAR_BLOQUEO_DEPLOY | S | RESUMEN_INICIO | N |
+| CARGAR_SEMI_REGLAS | E | DIFERENCIAS_REGLAS | N |
+| SINCRONIZAR_REGLAS | N | MARCAR_DESCARTADO | S |
+| DESMARCAR_DESCARTADO | S | LISTAR_OBJETOS_DESCARTADOS | S |
+| LISTAR_TIPOS_OBJETO_DDL | S | ADOPTAR_CAMBIOS_CHANGE | N |
+| CANCELAR_SELECCION_LOC | N | EXISTE_OBJETO_DB | S |
+| EJECUTAR_PREREQUISITO | E | LISTAR_PREREQUISITOS_LOC | E |
+| MARCAR_PREREQ_SUBIDO | E | | |
+
+Preservar en backlog secuenciación y prevención de duplicados, detección de cambios pendientes, criterios de omisión de objetos obsoletos, optimización de cambios, selección coherente por objeto y change, identidad y trazabilidad de auditorías, y recuperación explícita de descartes. Confirmar cada regla contra el código antes de su implementación.
+
 
 La adquisición atómica del bloqueo se realizará desde .NET con una transacción y una inserción/actualización protegida por la PK única; Firebird aporta el conflicto de escritura. El registro persistente no sustituye el bloqueo transaccional. La recuperación exige confirmar que el poseedor no está activo y dejar evidencia; no hay expiración automática para migraciones largas.
+
+El catálogo central actual identifica objetos por `COD_OBJETO` y `(TIPO_OBJETO, NOMBRE_OBJETO)`, pero sus tablas de objetos y cambios no definen número de versión. La versión local no representa un `COD_OBJETO` ni una versión central y no habilita replicación. Cualquier asociación y sincronización versionada se definirá y aprobará en un change central separado antes de implementarla.
 
 ### D4. Trigger DDL y sesiones
 
@@ -66,6 +92,8 @@ Sólo `USER_SESSION.EN_MIGRACION` y `USER_SESSION.OPENSPEC_CHANGE` sobreviven. E
 
 ### D5. Hashes: alternativas y recomendación
 
+Decisión de implementación: un procedimiento seleccionable recibirá el tipo y nombre del objeto y devolverá sus elementos estructurales como filas ordenadas; el consumidor reunirá esas filas como un array. La extracción cubrirá todos los tipos indicados a continuación y distinguirá valores nulos, propiedades ausentes y objetos inexistentes. El consumidor serializará la salida conforme a `canonicalizacion.md` y calculará SHA-256; enumerar únicamente los nombres de objetos no satisface este contrato.
+
 | Alternativa | Resultado |
 |---|---|
 | A. SHA-256 en Firebird 3 sin dependencias | No viable: la referencia Firebird 3 sólo define `HASH(string)` como `BIGINT`; el algoritmo original no cumple `CHAR(64)` SHA-256. No se añadirán UDFs. |
@@ -74,9 +102,13 @@ Sólo `USER_SESSION.EN_MIGRACION` y `USER_SESSION.OPENSPEC_CHANGE` sobreviven. E
 
 La especificación canónica cubrirá tablas/columnas (tipo, longitud, precisión, escala, default, nulabilidad), constraints, índices, vistas, procedimientos/parámetros, triggers, dominios, excepciones y secuencias sin su valor corriente. Ordenará por claves de catálogo, identificadores normalizados y LF (`CRLF`/`CR` → `LF`). `NULL` y ausencia se codificarán explícitamente; un objeto eliminado no tiene hash vigente. El trigger puede registrar auditoría sin Agent, pero no certificará un hash SHA-256 nuevo hasta la intervención del flujo .NET: ésa es una limitación explícita, no una divergencia de contrato.
 
+`HASH_LOCAL` es la última referencia estructural reconocida localmente; `HASH_ACTUAL` se calcula sobre metadatos presentes y `HASH_OFICIAL` es la última versión publicada en el repositorio. DDL directo registra auditorías sin sobrescribir `HASH_LOCAL`. Se conservan versiones de canonicalización; hashes de versiones diferentes no son comparables sin recálculo explícito.
+
+Para varias auditorías de un objeto, no se reconstruyen estados intermedios a partir del catálogo actual. Una publicación parcial sólo es segura si se dispone de evidencia inmutable suficiente de la estructura exacta seleccionada; en caso contrario se rechaza o se publica el conjunto completo hasta un límite coherente. La futura preparación captura IDs exactos, hash resultante y versión; antes de confirmar revalida que no cambió el objeto ni su conjunto de auditorías. Si hay cambio posterior a confirmación central, la consolidación registra el hash publicado y las auditorías exactas incluidas sin marcar como incluidas las posteriores; conserva éstas pendientes, nunca sustituye la referencia publicada por el hash actual y detecta discrepancias. La evidencia de preparación durable necesaria es responsabilidad de una etapa posterior, sin staging SQL aquí.
+
 ### D6. Atomicidad, historial y contrato central
 
-El futuro ejecutor abre una sesión dedicada, adquiere bloqueo, establece contextos, ejecuta DDL y dentro de la misma transacción actualiza hashes, historial, omisiones y libera bloqueo. No emite commits intermedios. Firebird ejecuta triggers DDL en la transacción del DDL; el diseño deberá validar en Firebird 3 que la secuencia DDL dependiente requerida funciona dentro de una sola transacción antes de aprobar el ejecutor.
+El futuro ejecutor adquiere el bloqueo en una transacción independiente y lo confirma antes de iniciar la transacción de migración. En sesión dedicada valida operación y propiedad, ejecuta DDL y confirma juntos hashes, historial, omisiones y liberación. No hay commits intermedios de negocio. Ante rollback o caída subsiste el bloqueo confirmado; liberación o recuperación exige verificar identidad y resultado conocido. El bloqueo sólo coordina participantes: para DDL directo se requiere una ventana de mantenimiento o control de privilegios y, además, revalidar auditorías y metadatos antes de confirmar. El contexto no autoriza ni impide DDL ajeno. Validar las limitaciones reales de DDL dependiente en Firebird 3.
 
 La consolidación local usa `ID_OPERACION` como idempotency key: almacena script oficial, auditorías locales exactas y marca de consolidado. Si se confirma localmente y cae la comunicación, una consulta posterior devuelve el mismo resultado sin DDL. `DB_PUBLICACIONES_MIGRACIONES` y `DB_PUBLICACIONES_AUDITORIAS` no cambian; cualquier campo adicional central exige otro change.
 
@@ -97,5 +129,5 @@ La consolidación local usa `ID_OPERACION` como idempotency key: almacena script
 
 ## Preguntas abiertas
 
-- Decidir, a partir de pruebas de catálogo, si `DB_VERSIONES_OBJETOS` y `DB_OBJETOS_DESCARTADOS` conservan una semántica no duplicada respecto de hashes, historial y reglas de exclusión.
+- Analizar completamente descarte, recuperación y auditoría originales; cualquier fusión exige demostrar equivalencia y aprobación.
 - Confirmar con una instalación Firebird 3 descartable el conjunto exacto de eventos `DDL_TRIGGER` para constraints, índices, secuencias y `RECREATE` antes de cerrar los scripts.
