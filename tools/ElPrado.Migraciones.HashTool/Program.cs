@@ -1,4 +1,18 @@
 using ElPrado.Migraciones.Api.Authentication;
+using ElPrado.Migraciones.HashTool;
+
+if (args.SequenceEqual(new[] { "--verificar-canonicalizacion" }, StringComparer.Ordinal))
+{
+    var elementos = new[]
+    {
+        new ElementoCanonico("OBJETO", "", "FUENTE", "SELECT 'a|\\\\b'\r\nFROM RDB$DATABASE"),
+        new ElementoCanonico("OBJETO", "", "VACIO", string.Empty),
+        new ElementoCanonico("OBJETO", "", "NULO", null, EstadoValorCanonico.Nulo),
+        new ElementoCanonico("OBJETO", "", "AUSENTE", null, EstadoValorCanonico.Ausente)
+    };
+    Console.Out.WriteLine(CanonicalizadorMetadatos.CalcularSha256(elementos));
+    return;
+}
 
 Console.Error.Write("Credencial: ");
 var characters = new List<char>();

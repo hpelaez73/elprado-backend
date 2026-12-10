@@ -23,7 +23,7 @@ El original usa `HASH()` sin algoritmo en `SPDB_CREAR_HASH_OBJETO`; Firebird 3 d
 
 ### D1. Organización, tipos e instalación
 
-La implementación futura se alojará en `database/migraciones/client/`: `install.sql`, `domains.sql`, `exceptions.sql`, `schema.sql`, `procedures.sql`, `triggers.sql` y `seed.sql`; se justifica además `canonicalizacion.md` para fijar formato y cobertura de hashes. `install.sql` ejecutará, con `isql`, dominios → excepciones → esquema → procedimientos → triggers inactivos/activos → seed → `COMMIT`. Usará Dialect 3; textos de metadatos serán UTF8 y hashes/UUID ASCII, incluso cuando la base sea ISO8859_1.
+La implementación se aloja en `database/migraciones/client/`: `install.sql`, `domains.sql`, `exceptions.sql`, `schema.sql`, `procedures.sql`, `triggers.sql` y `seed.sql`. `install.sql` ejecutará, con `isql`, dominios → excepciones → esquema → procedimientos → triggers inactivos/activos → seed → `COMMIT`. Usará Dialect 3; textos de metadatos serán UTF8 y hashes/UUID ASCII, incluso cuando la base sea ISO8859_1. Los dos procedimientos de metadatos, su integración y `canonicalizacion.md` son propiedad exclusiva de `migraciones-metadatos-estructurales`; este change depende de esa entrega verificada y no desarrolla componentes duplicados.
 
 La instalación crea los objetos y activa la auditoría antes de admitir DDL de negocio; requiere ventana de mantenimiento o exclusión efectiva de otras conexiones hasta confirmar su activación. Deja `DB_CONFIGURACIONES` en `PENDIENTE`, no inicializada. Un flujo futuro toma una instantánea consistente, detecta auditorías concurrentes y sólo confirma `INICIALIZADA` tras validar baseline y ausencia de cambios no incorporados; ante interferencia reintenta. Publicación y despliegue requieren estado inicializado. No almacena rutas ni credenciales.
 
@@ -92,7 +92,7 @@ Sólo `USER_SESSION.EN_MIGRACION` y `USER_SESSION.OPENSPEC_CHANGE` sobreviven. E
 
 ### D5. Hashes: alternativas y recomendación
 
-Decisión de implementación: un procedimiento seleccionable recibirá el tipo y nombre del objeto y devolverá sus elementos estructurales como filas ordenadas; el consumidor reunirá esas filas como un array. La extracción cubrirá todos los tipos indicados a continuación y distinguirá valores nulos, propiedades ausentes y objetos inexistentes. El consumidor serializará la salida conforme a `canonicalizacion.md` y calculará SHA-256; enumerar únicamente los nombres de objetos no satisface este contrato.
+La implementación y verificación de extracción y canonicalización se realizan exclusivamente en `migraciones-metadatos-estructurales`. El procedimiento seleccionable devuelve `SECCION`, `CLAVE`, `PROPIEDAD` y `VALOR` por elemento; el consumidor reúne las filas y calcula SHA-256 según el contrato versionado de ese change. Este motor consume su resultado sin duplicar la implementación.
 
 | Alternativa | Resultado |
 |---|---|
@@ -118,7 +118,7 @@ La consolidación local usa `ID_OPERACION` como idempotency key: almacena script
 - [DDL trigger puede omitirse con herramientas que suprimen triggers] → documentar privilegios, operación y reconciliación; no tratar eventos como única evidencia.
 - [Un crash deja bloqueo] → recuperación explícita auditada, sin TTL que libere operaciones vivas.
 - [Metadatos Firebird tienen matices por versión/charset] → congelar formato canónico y probar bases equivalentes/objetos de todas las clases antes de interoperar.
-- [No se ejecutaron fixtures por ausencia de credenciales] → todas las pruebas se marcan pendientes, no aprobadas.
+- [Verificación parcial] → sólo se consideran aprobadas las tareas y pruebas registradas en `tasks.md`; la cobertura de metadatos depende del change separado.
 
 ## Plan de migración
 

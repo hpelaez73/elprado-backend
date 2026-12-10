@@ -29,3 +29,21 @@ Firebird rechazó la operación con SQLSTATE 28000. El usuario se eliminó luego
 Las pruebas negativas están aisladas antes de publicar su script de prueba cuando
 se valida un `CHECK` o `UNIQUE`; las pruebas de inmutabilidad se hacen después de
 la publicación para confirmar que el trigger correspondiente las rechaza.
+
+## Integración de metadatos estructurales
+
+El 9 de diciembre de 2026, en Firebird `WI-V3.0.10.33601`, se crearon
+bases ISO8859_1 descartables separadas para cliente y repositorio. Desde este
+directorio se ejecutaron `client-baseline.sql`, `client-data.sql`,
+`../client/install.sql`, `inventario-canonico.sql` y
+`cliente-integracion.sql` en la base cliente, y `suite.sql` en la del
+repositorio. Se usó `isql -b -ch UTF8`; ambas suites activan `SET BAIL ON`.
+La instalación incluye cada procedimiento canónico una vez. El cliente
+conservó `ESTADO_BASELINE = PENDIENTE` y `DDL_AUDITAR_DB` activo.
+
+Se compararon con otra base de baseline recién creada las salidas de
+`SHOW TABLE` para las cuatro tablas de negocio, `SHOW VIEW`, `SHOW PROCEDURE`
+para ambos procedimientos y agregados de datos de clientes, contratos y
+detalles: las 127 líneas coincidieron. La suite del repositorio pasó; los
+avisos de `REVOKE` indican que esos privilegios ya no estaban concedidos a
+PUBLIC. Las pruebas y bases utilizadas no contienen credenciales.

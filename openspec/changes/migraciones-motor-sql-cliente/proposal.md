@@ -30,4 +30,6 @@ La alternativa B queda aprobada: extracción determinista y canonicalización ve
 
 La versión registrada para cada objeto interno es exclusivamente local, identificada por tipo y nombre. El vínculo con el catálogo central es lógico y no presupone una versión central equivalente; el contrato y la sincronización de versiones centrales requieren un change central posterior.
 
+La extracción, canonicalización, herramienta auxiliar de SHA-256 y sus pruebas se trasladan al change `migraciones-metadatos-estructurales`, cuya finalización verificada es una dependencia de este motor. Ese change reutiliza el borrador existente y es el único propietario de los dos procedimientos de metadatos y su integración; aquí se conserva el resto del motor y su verificación.
+
 La futura implementación se limitará a `database/migraciones/client/` y pruebas SQL descartables. No modifica ahora scripts centrales, C#, endpoints, SignalR, API/Agent, bases de prueba operativas ni contratos centrales. Requerirá una etapa posterior para el ejecutor, publicación y reconciliación distribuida.

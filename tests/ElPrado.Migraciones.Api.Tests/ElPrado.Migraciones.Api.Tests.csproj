@@ -22,4 +22,8 @@
     <ProjectReference Include="..\..\ElPrado.Migraciones.Agent\ElPrado.Migraciones.Agent.csproj" Aliases="agent" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\..\tools\ElPrado.Migraciones.HashTool\Canonicalizacion.cs" Link="Canonicalizacion.cs" />
+  </ItemGroup>
+
 </Project>

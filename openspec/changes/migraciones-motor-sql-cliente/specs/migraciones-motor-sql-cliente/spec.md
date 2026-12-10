@@ -33,7 +33,7 @@ El motor SHALL registrar de manera autónoma los DDL de negocio auditables con e
 - **THEN** el trigger no registra una auditoría ordinaria duplicada
 
 ### Requirement: Contrato de hashes cliente compatible
-El motor SHALL representar hashes locales como SHA-256 hexadecimal minúsculo de 64 caracteres ASCII, compatible con el contrato central. SHALL definir una representación canónica determinista de metadatos y distinguir objeto inexistente o eliminado de un hash estructural, sin incluir el valor corriente de una secuencia.
+El motor SHALL representar hashes locales como SHA-256 hexadecimal minúsculo de 64 caracteres ASCII, compatible con el contrato central. SHALL utilizar la representación canónica determinista entregada por `migraciones-metadatos-estructurales` y distinguir objeto inexistente o eliminado de un hash estructural, sin incluir el valor corriente de una secuencia.
 
 #### Scenario: Bases equivalentes
 - **WHEN** dos bases con la misma baseline estructural se canonizan bajo la versión admitida
