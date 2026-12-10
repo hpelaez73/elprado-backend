@@ -78,7 +78,7 @@ namespace ElPrado.Reports.Documents
                             col.Item()
                                 .AlignLeft()
                                 .Padding(5)
-                                .Width(100)
+                                .Width(155)
                                 .Height(40)
                                 .Image(f.Imagenes.LogoEmpresa);
                         }
@@ -138,7 +138,7 @@ namespace ElPrado.Reports.Documents
                             .FontSize(8);
                         col.Item().Text($"Tel: {f.Empresa?.Telefono}")
                             .FontSize(8);
-                        col.Item().Text($"Atención las 24 hs: {f.Empresa?.Telefono24hs}")
+                        col.Item().Text($"Urgencias: {f.Empresa?.Telefono24hs}")
                             .FontSize(8);
 
                         col.Item().Text("").FontSize(1);

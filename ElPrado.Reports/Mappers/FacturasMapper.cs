@@ -49,10 +49,10 @@ namespace ElPrado.Reports.Mappers
                 Empresa = new DocEmpresaFactura
                 {
                     Nombre = "Origen S.A.",
-                    Direccion = "Parque: Ruta 33 Km 847.5 - 2121 Pérez - Santa Fe",
-                    Telefono = "0341 - 495 1000",
-                    Telefono24hs = "0341 - 156 163758",
-                    Email = "elprado@origensa.com.ar",
+                    Direccion = "Ruta 33 Km 847.5 - 2121 Pérez - Santa Fe",
+                    Telefono = "0810 444 9510",
+                    Telefono24hs = "(+549) 341-6163758",
+                    Email = "telerecursos@origensa.com.ar",
                     CategoriaIva = "I.V.A. RESPONSABLE INSCRIPTO",
                     Cuit = 30614762221,
                     IngresosBrutos = "021-192619-1",
