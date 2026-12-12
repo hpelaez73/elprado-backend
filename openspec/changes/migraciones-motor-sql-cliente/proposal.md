@@ -6,6 +6,8 @@ El repositorio central ya define hashes SHA-256 y publicaciones confirmadas, per
 
 ## Cambios
 
+- Incorporar historial durable e inmutable de adquisición, liberación y recuperación de bloqueos. Firebird valida identidad y registra evidencia atómicamente; el futuro ejecutor verifica inactividad y autorización.
+
 - Diseñar el motor SQL cliente instalable con `isql` sobre una baseline de negocio existente, sin modificar sus objetos ni sus datos.
 - Adaptar selectivamente el catálogo FirebirdMigraciones original (commit `4e03c9608aeacb5ed8dee339f669fee54e343718`), eliminando `DB_SEMI_*`, usuarios/roles, prerrequisitos y dependencias JK3.
 - Definir el modelo local para historial, objetos afectados u omitidos, auditorías DDL, hashes locales, exclusiones, configuración de entorno y bloqueo exclusivo por base.

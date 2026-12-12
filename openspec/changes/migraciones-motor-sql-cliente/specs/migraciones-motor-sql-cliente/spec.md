@@ -54,6 +54,21 @@ El motor SHALL mantener un bloqueo lógico persistente, exclusivo por base y aso
 - **WHEN** el agente que poseía un bloqueo se desconecta o cae
 - **THEN** el bloqueo permanece visible para diagnóstico hasta que un flujo autorizado determine su recuperación
 
+### Requirement: Evidencia de recuperación de bloqueo
+El motor SHALL conservar historial durable de adquisición, liberación y recuperación, inmutable para participantes ordinarios y sin purga automática. La recuperación SHALL exigir identidad anterior, nueva identidad y propietario, autor, motivo y evidencia no vacíos; SHALL serializarse y registrar el cambio y evidencia en una transacción sin commit interno. El acceso al procedimiento SHALL estar restringido.
+
+#### Scenario: Precondición del ejecutor
+- **WHEN** el futuro ejecutor autoriza una recuperación
+- **THEN** verifica inactividad real y resultado anterior; evidencia, TTL, antigüedad, heartbeat o SignalR no demuestran por sí solos inactividad
+
+#### Scenario: Recuperación fallida o revertida
+- **WHEN** falla una validación o se revierte la transacción de recuperación
+- **THEN** permanecen el bloqueo anterior y el historial sin un evento de recuperación confirmado
+
+#### Scenario: Recuperaciones concurrentes
+- **WHEN** dos conexiones intentan recuperar la misma identidad anterior
+- **THEN** como máximo una confirma la recuperación y su evidencia
+
 ### Requirement: Baseline inicializada antes de operar
 El motor SHALL distinguir instalación e inicialización y conservar su estado explícito. Publicaciones y despliegues futuros SHALL rechazar una baseline pendiente. La auditoría SHALL estar activa durante la inicialización y cualquier interferencia SHALL impedir su confirmación hasta revalidar.
 

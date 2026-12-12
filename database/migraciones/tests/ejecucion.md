@@ -47,3 +47,21 @@ para ambos procedimientos y agregados de datos de clientes, contratos y
 detalles: las 127 líneas coincidieron. La suite del repositorio pasó; los
 avisos de `REVOKE` indican que esos privilegios ya no estaban concedidos a
 PUBLIC. Las pruebas y bases utilizadas no contienen credenciales.
+
+## Bloqueo, historial y auditoría del motor
+
+El 12 de diciembre de 2026 se ejecutó una fixture ISO8859_1 nueva con
+Firebird `3.0.10` (`WI-V3.0.10.33601`) mediante `isql -b -ch UTF8`. La
+instalación y `client-suite.sql` finalizaron sin errores: la suite verificó
+baseline pendiente, ausencia de staging/JK3, integridad referencial,
+inmutabilidad del historial y auditorías `CREATE`, `ALTER` y `DROP` con
+`OPENSPEC_CHANGE`, exclusión, migración controlada y rollback.
+
+En dos conexiones `isql` separadas, la primera adquisición confirmó el
+bloqueo y la segunda recibió `EX_MIG_BLOQUEO_ACTIVO`. Un rollback posterior
+de DDL, auditoría e historial conservó el bloqueo confirmado. La recuperación
+sin evidencia fue rechazada sin modificar el bloqueo ni insertar historial;
+la recuperación con identidad anterior/nueva, propietario, autor, motivo y
+evidencia produjo exactamente un evento `RECUPERACION`. El catálogo de
+privilegios devolvió `EJECUCION_PUBLICA = 0` para
+`SPDB_RECUPERAR_BLOQUEO_DEPLOY`.

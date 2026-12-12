@@ -21,6 +21,10 @@ El original usa `HASH()` sin algoritmo en `SPDB_CREAR_HASH_OBJETO`; Firebird 3 d
 
 ## Decisiones
 
+### Historial y recuperación de bloqueos
+
+`DB_HISTORIAL_BLOQUEOS` conserva eventos de adquisición, liberación y recuperación con identidades y propietarios anterior y nuevo, fecha, autor, motivo y evidencia según corresponda. No tiene purga automática ni dependencias de usuarios. Los participantes ordinarios no pueden modificar ni borrar el historial y el acceso a recuperación se restringe explícitamente. La actualización y el evento son atómicos y no hacen commit interno. La evidencia no demuestra por sí sola inactividad: el futuro ejecutor debe verificarla, diagnosticar transacciones, comprobar el resultado anterior y autorizar la recuperación. TTL, antigüedad, ausencia de heartbeat y desconexión de SignalR no son criterios suficientes.
+
 ### D1. Organización, tipos e instalación
 
 La implementación se aloja en `database/migraciones/client/`: `install.sql`, `domains.sql`, `exceptions.sql`, `schema.sql`, `procedures.sql`, `triggers.sql` y `seed.sql`. `install.sql` ejecutará, con `isql`, dominios → excepciones → esquema → procedimientos → triggers inactivos/activos → seed → `COMMIT`. Usará Dialect 3; textos de metadatos serán UTF8 y hashes/UUID ASCII, incluso cuando la base sea ISO8859_1. Los dos procedimientos de metadatos, su integración y `canonicalizacion.md` son propiedad exclusiva de `migraciones-metadatos-estructurales`; este change depende de esa entrega verificada y no desarrolla componentes duplicados.
