@@ -17,6 +17,7 @@ namespace ElPrado.Data.Interfaces
 
         DomiciliosRepository Domicilios { get; }
         IEstadisticasRepository Estadisticas { get; }
+        IEstadisticasInhumacionesRepository EstadisticasInhumaciones { get; }
         InhumadosRepository Inhumados { get; }
 
         LogsRepository LogsRepository { get; }

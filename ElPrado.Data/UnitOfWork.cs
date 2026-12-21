@@ -21,6 +21,7 @@ namespace ElPrado.Data
 
         private DomiciliosRepository? _domiciliosRepository;
         private EstadisticasRepository? _estadisticasRepository;
+        private EstadisticasInhumacionesRepository? _estadisticasInhumacionesRepository;
         private InhumadosRepository? _inhumadosRepository;
 
         private LogsRepository? _logsRepository;
@@ -61,6 +62,7 @@ namespace ElPrado.Data
 
         public DomiciliosRepository Domicilios => _domiciliosRepository ??= new DomiciliosRepository(_dbContext);
         public IEstadisticasRepository Estadisticas => _estadisticasRepository ??= new EstadisticasRepository(_dbContext);
+        public IEstadisticasInhumacionesRepository EstadisticasInhumaciones => _estadisticasInhumacionesRepository ??= new EstadisticasInhumacionesRepository(_dbContext);
         public InhumadosRepository Inhumados => _inhumadosRepository ??= new InhumadosRepository(_dbContext);
         public ObituariosRepository Obituarios => _obituariosRepository ??= new ObituariosRepository(_dbContext);
 

@@ -2,18 +2,18 @@
 
 ## Purpose
 
-Exponer al dashboard de gerencia estadísticas agregadas de inhumaciones mediante contratos autenticados, sin entregar movimientos ni identificadores individuales.
+Exponer a consumidores autenticados estadísticas agregadas de inhumaciones mediante contratos autenticados, sin entregar movimientos ni identificadores individuales.
 
 ## ADDED Requirements
 
 ### Requirement: Resumen autenticado de inhumaciones por rango
 
-ElPrado.WebApi SHALL exponer `GET /api/estadisticas/inhumaciones/resumen` para empleados autenticados. La operación SHALL aceptar `desde` y `hasta` con formato `YYYY-MM` y devolver primeras inhumaciones, exhumaciones definitivas, variación neta y fallecidos actualmente inhumados para el rango solicitado.
+ElPrado.WebApi SHALL exponer `GET /api/estadisticas/inhumaciones/resumen` para empleados autenticados. La operación SHALL aceptar `desde` y `hasta` con formato `YYYY-MM` y devolver primeras inhumaciones, exhumaciones definitivas, `VARIACION_NETA` e `INHUMADOS_ACTUALES` según el historial disponible a la fecha de consulta.
 
 #### Scenario: Resumen de período válido
 
 - **WHEN** un empleado autenticado solicita un rango mensual válido
-- **THEN** recibe los cuatro indicadores agregados y los límites normalizados del rango
+- **THEN** recibe los cuatro indicadores agregados y los límites normalizados; la variación neta no se interpreta como ocupación física y el total actual no se interpreta como cierre del período
 
 #### Scenario: Solicitud sin autenticación
 
@@ -36,7 +36,7 @@ ElPrado.WebApi SHALL exponer `GET /api/estadisticas/inhumaciones/evolucion` para
 
 ### Requirement: Validación de período estadístico
 
-Las operaciones SHALL rechazar con HTTP 400 los valores `desde` o `hasta` que no respeten `YYYY-MM`, los rangos invertidos y cualquier rango que exceda el límite de consulta definido por la implementación. La respuesta de error SHALL identificar que el período es inválido.
+Las operaciones SHALL rechazar con HTTP 400 los valores `desde` o `hasta` que no respeten `YYYY-MM`, los rangos invertidos y cualquier rango que exceda el límite definido por la implementación. La respuesta de error SHALL identificar que el período es inválido.
 
 #### Scenario: Rango invertido
 
@@ -45,9 +45,9 @@ Las operaciones SHALL rechazar con HTTP 400 los valores `desde` o `hasta` que no
 
 ### Requirement: Respuesta sin detalle individual
 
-Las respuestas de estadísticas SHALL contener únicamente períodos, indicadores agregados y filtros aplicados. No SHALL incluir `COD_INHUMADO`, `COD_DET_INHUMADO`, ubicación, parcela, receptáculo ni datos personales de fallecidos.
+Las respuestas de estadísticas SHALL contener únicamente períodos, indicadores agregados y filtros aplicados. No SHALL incluir `COD_INHUMADO`, `COD_DET_INHUMADO`, ubicación, parcela, receptáculo, anomalías individuales ni datos personales de fallecidos.
 
-#### Scenario: Consumo para dashboard
+#### Scenario: Consumo autenticado
 
-- **WHEN** el dashboard consulta resumen y evolución
-- **THEN** puede mostrar KPI, evolución y comparación interanual sin requerir una consulta de detalle
+- **WHEN** un consumidor autenticado consulta resumen y evolución
+- **THEN** obtiene los indicadores y observaciones necesarios sin requerir una consulta de detalle
