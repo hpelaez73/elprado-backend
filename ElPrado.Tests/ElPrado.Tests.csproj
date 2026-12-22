@@ -19,6 +19,7 @@
     <ProjectReference Include="..\ElPrado.Dto\ElPrado.Dto.csproj" />
     <ProjectReference Include="..\ElPrado.McpApi\ElPrado.McpApi.csproj" />
     <ProjectReference Include="..\ElPrado.Services\ElPrado.Services.csproj" />
+    <ProjectReference Include="..\ElPrado.WebApi\ElPrado.WebApi.csproj" />
   </ItemGroup>
   <!-- Rehabilitar cuando esté disponible el servidor/dependencias de AFIP. -->
   <ItemGroup>
