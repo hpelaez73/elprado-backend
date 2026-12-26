@@ -7,7 +7,7 @@ Proveer un motor Firebird local autónomo y compatible con el repositorio centra
 ## ADDED Requirements
 
 ### Requirement: Instalación cliente preserva la baseline
-El motor SHALL instalarse con `isql` en Firebird 3/Dialect 3 sobre una base cliente existente con charset predeterminado ISO8859_1. SHALL crear sólo sus metadatos UTF8/ASCII, no modificar objetos ni datos de negocio y no autoejecutarse desde API ni Agent.
+El motor SHALL instalarse con `isql` en Firebird 3/Dialect 3 sobre una base cliente existente con charset predeterminado ISO8859_1. SHALL crear sólo sus metadatos: los textos generales heredan el charset predeterminado y SHA-256/UUID usan ASCII; el charset UTF8 de conexión no impone almacenamiento UTF8. No modificará objetos ni datos de negocio y no se autoejecutará desde API ni Agent.
 
 #### Scenario: Instalación sobre fixture cliente
 - **WHEN** un operador instala el motor en una fixture cliente compatible

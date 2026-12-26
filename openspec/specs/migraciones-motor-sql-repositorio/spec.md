@@ -18,7 +18,7 @@ El repositorio SHALL instalarse mediante scripts versionados ejecutables con `is
 - **THEN** no instala scripts ni modifica el esquema del repositorio
 
 ### Requirement: Tipos y autoría persistente
-El repositorio SHALL usar tipos documentados compatibles con Firebird 3/Dialect 3, texto UTF8, hashes SHA-256 hexadecimales de 64 caracteres y timestamps UTC sin zona. SHALL persistir el autor como texto de hasta 255 caracteres obtenido de `NameIdentifier` o `sub`, sin FK a usuarios, token JWT ni eliminación automática del historial.
+El repositorio SHALL usar tipos documentados compatibles con Firebird 3/Dialect 3. Los textos de propósito general SHALL heredar el charset predeterminado de la base; los hashes SHA-256 hexadecimales de 64 caracteres y UUID SHALL usar ASCII. La conexión del instalador puede usar UTF8 sin imponerlo como charset de almacenamiento. SHALL persistir el autor como texto de hasta 255 caracteres obtenido de `NameIdentifier` o `sub`, sin FK a usuarios, token JWT ni eliminación automática del historial.
 
 #### Scenario: Autor autenticado válido
 - **WHEN** una operación futura recibe una identidad JWT no vacía de hasta 255 caracteres

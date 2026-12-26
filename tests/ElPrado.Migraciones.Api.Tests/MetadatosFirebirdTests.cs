@@ -841,6 +841,87 @@ public sealed class MetadatosFirebirdTests
         foreach (var (objeto, hash) in resultados[0]) salida.WriteLine($"{objeto} {hash}");
     }
 
+    [Fact]
+    public void M55A17_ddl_directo_detecta_divergencia_y_preserva_hash_local()
+    {
+        var database = Environment.GetEnvironmentVariable("MIG_M55A17_DATABASE");
+        if (string.IsNullOrEmpty(database)) return;
+        var usuario = Environment.GetEnvironmentVariable("FIREBIRD_USER") ?? throw new InvalidOperationException("Falta FIREBIRD_USER");
+        var clave = Environment.GetEnvironmentVariable("FIREBIRD_PASSWORD") ?? throw new InvalidOperationException("Falta FIREBIRD_PASSWORD");
+        var ruta = Path.GetFullPath(database);
+        Assert.EndsWith("MIG_DEV.FDB", ruta, StringComparison.OrdinalIgnoreCase);
+        var databaseRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "database"));
+        Assert.StartsWith(databaseRoot + Path.DirectorySeparatorChar, ruta,
+            StringComparison.OrdinalIgnoreCase);
+
+        var cadena = new FbConnectionStringBuilder
+        {
+            DataSource = "localhost", Database = ruta, UserID = usuario, Password = clave, Charset = "UTF8", Pooling = false
+        };
+        using var conexion = new FbConnection(cadena.ToString());
+        conexion.Open();
+        using var tx = conexion.BeginTransaction();
+        using (var ddl = new FbCommand("CREATE TABLE M55A17_DIVERGENTE (ID INTEGER)", conexion, tx)) ddl.ExecuteNonQuery();
+        var inicial = Assert.IsType<string>(Hash(conexion, tx, "M55A17_DIVERGENTE", "TABLE"));
+        using (var registro = new FbCommand("INSERT INTO DB_HASHES_OBJETOS (TIPO_OBJETO, NOMBRE_OBJETO, HASH_LOCAL, HASH_ACTUAL, HASH_OFICIAL, EXISTE_ACTUAL, VERSION_CANONICALIZACION) VALUES ('TABLE', 'M55A17_DIVERGENTE', @hash, @hash, @hash, 1, 1)", conexion, tx))
+        {
+            registro.Parameters.AddWithValue("hash", inicial);
+            registro.ExecuteNonQuery();
+        }
+        using (var ddl = new FbCommand("ALTER TABLE M55A17_DIVERGENTE ADD NOMBRE VARCHAR(20)", conexion, tx)) ddl.ExecuteNonQuery();
+        var actual = Assert.IsType<string>(Hash(conexion, tx, "M55A17_DIVERGENTE", "TABLE"));
+        Assert.NotEqual(inicial, actual);
+        using (var consulta = new FbCommand("SELECT HASH_LOCAL, HASH_ACTUAL, HASH_OFICIAL FROM DB_HASHES_OBJETOS WHERE TIPO_OBJETO = 'TABLE' AND NOMBRE_OBJETO = 'M55A17_DIVERGENTE'", conexion, tx))
+        using (var lector = consulta.ExecuteReader())
+        {
+            Assert.True(lector.Read());
+            Assert.Equal(inicial, lector.GetString(0).Trim());
+            Assert.Equal(inicial, lector.GetString(1).Trim());
+            Assert.Equal(inicial, lector.GetString(2).Trim());
+        }
+        using (var ddl = new FbCommand("CREATE SEQUENCE M55A17_SECUENCIA", conexion, tx)) ddl.ExecuteNonQuery();
+        var hashSecuencia = Assert.IsType<string>(Hash(conexion, tx, "M55A17_SECUENCIA", "SEQUENCE"));
+        using (var valor = new FbCommand("SELECT GEN_ID(M55A17_SECUENCIA, 42) FROM RDB$DATABASE", conexion, tx)) valor.ExecuteScalar();
+        Assert.Equal(hashSecuencia, Hash(conexion, tx, "M55A17_SECUENCIA", "SEQUENCE"));
+        tx.Rollback();
+    }
+
+    [Fact]
+    public void M55A18_clasifica_interno_excluido_soportado_y_ambiguo()
+    {
+        var database = Environment.GetEnvironmentVariable("MIG_M55A17_DATABASE");
+        if (string.IsNullOrEmpty(database)) return;
+        var ruta = Path.GetFullPath(database);
+        Assert.EndsWith("MIG_DEV.FDB", ruta, StringComparison.OrdinalIgnoreCase);
+        var cadena = new FbConnectionStringBuilder { DataSource = "localhost", Database = ruta,
+            UserID = Environment.GetEnvironmentVariable("FIREBIRD_USER"), Password = Environment.GetEnvironmentVariable("FIREBIRD_PASSWORD"), Charset = "UTF8", Pooling = false };
+        using var conexion = new FbConnection(cadena.ToString());
+        conexion.Open();
+        using var tx = conexion.BeginTransaction();
+        foreach (var sentencia in new[]
+        {
+            "CREATE TABLE M55A18_SOPORTADO (ID INTEGER)",
+            "CREATE TABLE M55A18_EXCLUIDA (ID INTEGER)",
+            "CREATE TABLE M55A18_AMBIGUA (ID INTEGER, C INTEGER, CONSTRAINT INTEG_765432 CHECK (C >= 0))"
+        })
+        using (var ddl = new FbCommand(sentencia, conexion, tx)) ddl.ExecuteNonQuery();
+        using (var regla = new FbCommand("INSERT INTO DB_REGLAS_EXCLUSION (PATRON_NOMBRE, TIPO_COINCIDENCIA, ACTIVA) VALUES ('M55A18_EXCLUIDA', 'EXACTO', 1)", conexion, tx)) regla.ExecuteNonQuery();
+        string Clasificacion(string nombre, out string? motivo)
+        {
+            using var cmd = new FbCommand("SELECT CLASIFICACION, MOTIVO FROM SPDB_LISTAR_OBJETOS_CANONICOS WHERE TIPO_OBJETO = 'TABLE' AND NOMBRE_OBJETO = @nombre", conexion, tx);
+            cmd.Parameters.AddWithValue("nombre", nombre);
+            using var lector = cmd.ExecuteReader(); Assert.True(lector.Read()); motivo = lector.IsDBNull(1) ? null : lector.GetString(1); return lector.GetString(0);
+        }
+        Assert.Equal("INTERNO", Clasificacion("DB_CONFIGURACIONES", out _));
+        Assert.Equal("EXCLUIDO", Clasificacion("M55A18_EXCLUIDA", out _));
+        Assert.Equal("SOPORTADO", Clasificacion("M55A18_SOPORTADO", out _));
+        Assert.Equal("NO_SOPORTADO", Clasificacion("M55A18_AMBIGUA", out var motivo));
+        Assert.Contains("ambiguo", motivo);
+        var error = Assert.Throws<FbException>(() => Hash(conexion, tx, "M55A18_AMBIGUA", "TABLE"));
+        Assert.Contains("Constraint de origen ambiguo", error.Message);
+        tx.Rollback();
+    }
+
     private static string? Hash(FbConnection conexion, FbTransaction? transaccion, string nombre, string tipo = "EXCEPTION")
     {
         var elementos = Elementos(conexion, transaccion, nombre, tipo);
