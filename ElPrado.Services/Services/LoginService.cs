@@ -137,6 +137,12 @@ namespace ElPrado.Services.Services
                 return resultado;
             }
 
+            if (!string.IsNullOrWhiteSpace(cliente.ClaveAcceso))
+            {
+                resultado.Agregar("No fue posible registrar la cuenta con los datos ingresados");
+                return resultado;
+            }
+
             try
             {
                 cliente.ClaveAcceso = HashearClave(altaCliente.Clave);

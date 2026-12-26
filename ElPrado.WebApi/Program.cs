@@ -10,6 +10,8 @@ using ElPrado.Services.Agents;
 using ElPrado.Services.Interfaces;
 using ElPrado.Services.Services;
 using ElPrado.WebApi;
+using ElPrado.WebApi.Auth;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
@@ -31,8 +33,11 @@ var configBuilder = new ConfigurationBuilder()
     .AddEnvironmentVariables()
     .Build();
 
-builder.WebHost.UseConfiguration(configBuilder)
-    .UseUrls("http://*:80");
+builder.WebHost.UseConfiguration(configBuilder);
+if (!builder.Environment.IsDevelopment())
+{
+    builder.WebHost.UseUrls("http://*:80");
+}
 
 // Configurar Serilog
 builder.Host.UseSerilog((ctx, lc) => lc.ReadFrom.Configuration(ctx.Configuration));
@@ -111,23 +116,36 @@ else
     });
 }
 
-// JWT
+JwtOptions jwtOptions = JwtOptions.FromConfiguration(configBuilder);
+builder.Services.AddSingleton(jwtOptions);
+builder.Services.AddSingleton<WebJwtTokenIssuer>();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
         options.TokenValidationParameters = new TokenValidationParameters()
         {
-            ValidateIssuer = false,
-            ValidateAudience = false,
+            ValidateIssuer = true,
+            ValidateAudience = true,
             ValidateLifetime = true,
             ValidateIssuerSigningKey = true,
-            ValidIssuer = builder.Configuration["Jwt:Issuer"],
-            ValidAudience = builder.Configuration["Jwt:Issuer"],
+            ValidIssuer = jwtOptions.Issuer,
+            ValidAudience = jwtOptions.Audience,
             IssuerSigningKey = new SymmetricSecurityKey(
-                Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!)
-            )
+                Encoding.UTF8.GetBytes(jwtOptions.Key)
+            ),
+            ClockSkew = TimeSpan.Zero
         };
     });
+
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("Cliente", policy => policy.RequireRole("Cliente"));
+    options.AddPolicy("UsuarioInterno", policy => policy.RequireRole("UsuarioInterno"));
+    options.AddPolicy("Autogestion", policy => policy.RequireRole("Cliente", "UsuarioInterno"));
+    options.DefaultPolicy = new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build();
+});
 
 
 // Connection factory para Firebird

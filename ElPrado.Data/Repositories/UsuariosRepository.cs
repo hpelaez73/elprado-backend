@@ -45,16 +45,15 @@ namespace ElPrado.Data.Repositories
 
         public Usuarios? Buscar(string alias, string clave)
         {
-            // Uso interpolación para soportar el uso de ñ y acentos en los alias y claves
-            string sql = $"SELECT * FROM USUARIOS WHERE ALIAS = '{alias}' AND CLAVE_ACCESO = '{clave}'";
-            List<Usuarios> listUsuarios = _connection.Query<Usuarios>(sql, null, _transaction).AsList();
+            const string sql = "SELECT * FROM USUARIOS WHERE ALIAS = @alias AND CLAVE_ACCESO = @clave";
+            List<Usuarios> listUsuarios = _connection.Query<Usuarios>(sql, new { alias, clave }, _transaction).AsList();
             return listUsuarios.Count > 0 ? listUsuarios[0] : null;
         }
 
         public Usuarios? Buscar(int codUsuario, string clave)
         {
-            string sql = $"SELECT * FROM USUARIOS WHERE COD_USUARIO = {codUsuario} AND CLAVE_ACCESO = '{clave}'";
-            List<Usuarios> listUsuarios = _connection.Query<Usuarios>(sql, null, _transaction).AsList();
+            const string sql = "SELECT * FROM USUARIOS WHERE COD_USUARIO = @codUsuario AND CLAVE_ACCESO = @clave";
+            List<Usuarios> listUsuarios = _connection.Query<Usuarios>(sql, new { codUsuario, clave }, _transaction).AsList();
             return listUsuarios.Count > 0 ? listUsuarios[0] : null;
         }
 

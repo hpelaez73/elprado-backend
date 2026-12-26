@@ -3,11 +3,13 @@ using ElPrado.Data.Interfaces;
 using ElPrado.Dto.Dtos;
 using ElPrado.Services;
 using ElPrado.Services.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ElPrado.WebApi.Controllers;
 
 [Route("api/estadisticas/inhumaciones")]
+[Authorize(Policy = "UsuarioInterno")]
 public sealed class EstadisticasInhumacionesController : ControladorBase
 {
     private EstadisticasInhumacionesService Estadisticas => (EstadisticasInhumacionesService)_servicio;

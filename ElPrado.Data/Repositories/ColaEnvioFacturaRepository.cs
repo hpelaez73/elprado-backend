@@ -80,7 +80,7 @@ namespace ElPrado.Data.Repositories
 
             DateOnly fechaDesde = default;
             DateOnly fechaHasta = default;
-            string estados = string.Empty;
+            List<string> estados = new();
             if (opcionesListado.ListFiltros != null)
             {
                 DtoCamposFiltroListado? campoFiltro = null;
@@ -105,7 +105,7 @@ namespace ElPrado.Data.Repositories
                     && campoFiltro.TipoComparacion == TipoComparacion.Igual
                     && campoFiltro.Valor.Equals("True", StringComparison.CurrentCultureIgnoreCase))
                 {
-                    estados = $"'{EstadoEnvioDomain.Pendiente}'";
+                    estados.Add(EstadoEnvioDomain.Pendiente);
                 }
 
                 campoFiltro = opcionesListado.ListFiltros.Find(x => x.Campo.Equals("verEnviando", StringComparison.CurrentCultureIgnoreCase));
@@ -113,7 +113,7 @@ namespace ElPrado.Data.Repositories
                     && campoFiltro.TipoComparacion == TipoComparacion.Igual
                     && campoFiltro.Valor.Equals("True", StringComparison.CurrentCultureIgnoreCase))
                 {
-                    estados = (string.IsNullOrEmpty(estados) ? $"'{EstadoEnvioDomain.Enviando}'" : $"{estados},'{EstadoEnvioDomain.Enviando}'");
+                    estados.Add(EstadoEnvioDomain.Enviando);
                 }
 
                 campoFiltro = opcionesListado.ListFiltros.Find(x => x.Campo.Equals("verEnviados", StringComparison.CurrentCultureIgnoreCase));
@@ -121,7 +121,7 @@ namespace ElPrado.Data.Repositories
                     && campoFiltro.TipoComparacion == TipoComparacion.Igual
                     && campoFiltro.Valor.Equals("True", StringComparison.CurrentCultureIgnoreCase))
                 {
-                    estados = (string.IsNullOrEmpty(estados) ? $"'{EstadoEnvioDomain.Enviado}'" : $"{estados},'{EstadoEnvioDomain.Enviado}'");
+                    estados.Add(EstadoEnvioDomain.Enviado);
                 }
 
                 campoFiltro = opcionesListado.ListFiltros.Find(x => x.Campo.Equals("verErrores", StringComparison.CurrentCultureIgnoreCase));
@@ -129,21 +129,30 @@ namespace ElPrado.Data.Repositories
                     && campoFiltro.TipoComparacion == TipoComparacion.Igual
                     && campoFiltro.Valor.Equals("True", StringComparison.CurrentCultureIgnoreCase))
                 {
-                    estados = (string.IsNullOrEmpty(estados) ? $"'{EstadoEnvioDomain.Error}'" : $"{estados},'{EstadoEnvioDomain.Error}'");
+                    estados.Add(EstadoEnvioDomain.Error);
                 }
             }
 
             string sqlWhere = "WHERE 1=1";
             if (fechaDesde != default)
             {
-                sqlWhere += $" AND C.FECHA_CREACION >= '{fechaDesde:yyyy-MM-dd}'";
+                funcionesListados.AgregarParametro("fechaDesde", fechaDesde);
+                sqlWhere += " AND C.FECHA_CREACION >= @fechaDesde";
             }
             if (fechaHasta != default)
             {
-                sqlWhere += $" AND C.FECHA_CREACION < '{fechaHasta:yyyy-MM-dd}'";
+                funcionesListados.AgregarParametro("fechaHasta", fechaHasta);
+                sqlWhere += " AND C.FECHA_CREACION < @fechaHasta";
             }
-            if (!string.IsNullOrEmpty(estados)) {
-                sqlWhere += $" AND C.ESTADO IN ({estados})";
+            if (estados.Count > 0) {
+                List<string> parametrosEstados = new();
+                for (int indice = 0; indice < estados.Count; indice++)
+                {
+                    string nombre = $"estado{indice}";
+                    funcionesListados.AgregarParametro(nombre, estados[indice]);
+                    parametrosEstados.Add($"@{nombre}");
+                }
+                sqlWhere += $" AND C.ESTADO IN ({string.Join(", ", parametrosEstados)})";
             }
 
             string sqlFrom = @$"FROM COLA_ENVIOS_FACTURAS C

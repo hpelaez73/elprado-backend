@@ -9,7 +9,7 @@ namespace ElPrado.WebApi.Controllers
     /// </summary>
     [ApiController]
     [Route("api/[controller]")]
-    [Authorize]
+    [Authorize(Policy = "UsuarioInterno")]
     public class WorkersController : ControllerBase
     {
 /*

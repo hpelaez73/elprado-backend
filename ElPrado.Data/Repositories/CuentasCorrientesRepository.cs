@@ -127,20 +127,26 @@ namespace ElPrado.Data.Repositories
                 codigo = campoFiltro.Valor;
             }
 
+            if (!int.TryParse(codigo, out int codigoCuenta))
+            {
+                return new ApiResponseListado<IEnumerable<dynamic>>();
+            }
+            funcionesListados.AgregarParametro("codigoCuenta", codigoCuenta);
+
             string sqlFrom = string.Empty;
             string sqlWhere = string.Empty;
             string sqlCampos = string.Empty;
             if (tipoCuenta.Equals("CR"))
             {
                 sqlFrom = "FROM CUOTAS C";
-                sqlWhere = $"WHERE C.COD_CREDITO = {codigo}";
+                sqlWhere = "WHERE C.COD_CREDITO = @codigoCuenta";
                 sqlCampos = @"C.COD_CREDITO AS COD_CUENTA, C.CUOTA, C.PAGO,
                               C.INTERES, C.FECHA_VENCIMIENTO AS FECHA_CUOTA, 0 AS INACTIVO, 'CR' AS TIPO,";
             }
             else if (tipoCuenta.Equals("CP"))
             {
                 sqlFrom = "FROM CUOTAS_PERIODICAS C";
-                sqlWhere = $"WHERE C.COD_CONFIGURACION = {codigo}";
+                sqlWhere = "WHERE C.COD_CONFIGURACION = @codigoCuenta";
                 sqlCampos = @"C.COD_CONFIGURACION AS COD_CUENTA, C.CUOTA, C.PAGO,
                               0 AS INTERES, C.FECHA_CUOTA, C.INACTIVO, 'CP' AS TIPO,";
             }

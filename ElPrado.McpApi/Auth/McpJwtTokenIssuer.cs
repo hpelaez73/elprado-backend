@@ -26,6 +26,7 @@ public sealed class McpJwtTokenIssuer
         {
             new(ClaimTypes.NameIdentifier, login.CodUsuario.ToString()),
             new(ClaimTypes.Name, login.Nombre),
+            new(ClaimTypes.Role, "UsuarioInterno"),
             new("CodUsuario", login.CodUsuario.ToString()),
             new("CodCliente", "0"),
             new("CodPropuesta", "0"),
@@ -36,7 +37,7 @@ public sealed class McpJwtTokenIssuer
             SecurityAlgorithms.HmacSha256);
         JwtSecurityToken token = new(
             issuer: _options.Issuer,
-            audience: _options.Issuer,
+            audience: _options.Audience,
             claims: claims,
             notBefore: now.UtcDateTime,
             expires: expiresAt.UtcDateTime,

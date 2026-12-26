@@ -200,6 +200,13 @@ namespace ElPrado.Services.Services
                 return null;
             }
 
+            if (_userContext.GetCodCliente() > 0 &&
+                (comprobante.Propuesta is null ||
+                 _uow.Propuestas.BuscarPropuesta(comprobante.Propuesta.Value)?.CodPropuesta != _userContext.GetCodPropuesta()))
+            {
+                return null;
+            }
+
             try
             {
                 await _uow.Comprobantes.RegistrarDescargaPdfAsync(codTalonario, nroComprobante, _userContext.GetCodCliente());

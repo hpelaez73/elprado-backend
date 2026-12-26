@@ -2,6 +2,7 @@
 using ElPrado.Core;
 using ElPrado.Core.Enums;
 using ElPrado.Dto.Dtos;
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -13,6 +14,8 @@ namespace ElPrado.Data.Comun
         private DtoOpcionesListados opcionesListados;
         private int cantidadRegistros;
         private int cantidadPaginas;
+        private readonly DynamicParameters parametros = new();
+        private int numeroParametro;
 
         public FuncionesListados(ConfiguracionListado configuracion, DtoOpcionesListados? opciones)
         {
@@ -29,7 +32,7 @@ namespace ElPrado.Data.Comun
             }
             apiResponse.CantidadPaginas = cantidadPaginas;
             apiResponse.CantidadRegistros = cantidadRegistros;
-            apiResponse.Data = _connection.Query<TDtoList>(sql, null, _transaction);
+            apiResponse.Data = _connection.Query<TDtoList>(sql, parametros, _transaction);
             return apiResponse;
         }
         internal async Task<ApiResponseListado<IEnumerable<dynamic>>> ApiResponseAsync(string sql, System.Data.IDbConnection connection, System.Data.IDbTransaction transaction)
@@ -42,7 +45,7 @@ namespace ElPrado.Data.Comun
             }
             apiResponse.CantidadPaginas = cantidadPaginas;
             apiResponse.CantidadRegistros = cantidadRegistros;
-            apiResponse.Data = await connection.QueryAsync<TDtoList>(sql, null, transaction);
+            apiResponse.Data = await connection.QueryAsync<TDtoList>(sql, parametros, transaction);
             return apiResponse;
         }
 
@@ -171,18 +174,21 @@ namespace ElPrado.Data.Comun
                         builder.Append(" IS NOT NULL ");
                         break;
                 }
-                builder.Append(Valor2Sql(campo.TipoDato, item.TipoComparacion, item.Valor));
-                if (item.TipoComparacion == TipoComparacion.Entre)
+                if (!item.TipoComparacion.In(TipoComparacion.EsNulo, TipoComparacion.EsNoNulo))
                 {
-                    builder.Append(" AND " + Valor2Sql(campo.TipoDato, item.TipoComparacion, item.ValorHasta));
-                }
-                else if (item.TipoComparacion == TipoComparacion.EnLista)
-                {
-                    for (int i = 1; i < item.ListValores!.Count; i++)
+                    builder.Append(ParametroSql(campo.TipoDato, item.Valor));
+                    if (item.TipoComparacion == TipoComparacion.Entre)
                     {
-                        builder.Append(", " + Valor2Sql(campo.TipoDato, item.TipoComparacion, item.ListValores[i]));
+                        builder.Append(" AND " + ParametroSql(campo.TipoDato, item.ValorHasta));
                     }
-                    builder.Append(") ");
+                    else if (item.TipoComparacion == TipoComparacion.EnLista)
+                    {
+                        for (int i = 1; i < item.ListValores!.Count; i++)
+                        {
+                            builder.Append(", " + ParametroSql(campo.TipoDato, item.ListValores[i]));
+                        }
+                        builder.Append(") ");
+                    }
                 }
             }
             if (builder.Length > 0)
@@ -191,6 +197,11 @@ namespace ElPrado.Data.Comun
                 builder.Append(" ");
             }
             return builder.ToString();
+        }
+
+        internal void AgregarParametro(string nombre, object? valor)
+        {
+            parametros.Add(nombre, valor);
         }
 
         internal string ParseSqlOrden()
@@ -231,7 +242,7 @@ namespace ElPrado.Data.Comun
             opcionesListados.FilasPagina = (opcionesListados.FilasPagina == 0) ? 10 : opcionesListados.FilasPagina;
             if (opcionesListados.Pagina <= 1 && !opcionesListados.SinPaginado)
             {
-                cantidadRegistros = _connection.QuerySingleOrDefault<int>(sqlCant, null, _transaction);
+                cantidadRegistros = _connection.QuerySingleOrDefault<int>(sqlCant, parametros, _transaction);
                 cantidadPaginas = cantidadRegistros % opcionesListados.FilasPagina == 0 ? cantidadRegistros / opcionesListados.FilasPagina : cantidadRegistros / opcionesListados.FilasPagina + 1;
             }
 
@@ -245,32 +256,30 @@ namespace ElPrado.Data.Comun
             return sqlPagina;
         }
 
-        private static string Valor2Sql(string tipoDato, TipoComparacion tipoComparacion, string valor)
+        private string ParametroSql(string tipoDato, string valor)
         {
-            if (tipoComparacion.In(TipoComparacion.EsNulo, TipoComparacion.EsNoNulo)) return string.Empty;
-
-            string sql;
-
+            string nombre = $"filtro{numeroParametro++}";
             switch (tipoDato)
             {
                 case TipoDatoListado.Texto:
-                    sql = $"UPPER(TRIM('{valor.Replace("'", "''")}'))";
-                    break;
+                    parametros.Add(nombre, valor.Trim().ToUpperInvariant());
+                    return $"UPPER(TRIM(@{nombre}))";
                 case TipoDatoListado.Fecha:
-                    sql = $"'{DateTime.Parse(valor):MM/dd/yyyy}'";
-                    break;
+                    parametros.Add(nombre, DateTime.Parse(valor, CultureInfo.CurrentCulture));
+                    return $"@{nombre}";
                 case TipoDatoListado.Boolean:
-                    sql = (valor.ToUpper() == "TRUE" || valor == "1") ? "1" : "0";
-                    break;
+                    parametros.Add(nombre, valor.Equals("TRUE", StringComparison.OrdinalIgnoreCase) || valor == "1" ? 1 : 0);
+                    return $"@{nombre}";
                 case TipoDatoListado.Numero:
-                    sql = valor.Replace(',', '.');
-                    break;
+                    if (!decimal.TryParse(valor, NumberStyles.Number, CultureInfo.CurrentCulture, out decimal numero) &&
+                        !decimal.TryParse(valor, NumberStyles.Number, CultureInfo.InvariantCulture, out numero))
+                        throw new ArgumentException("El filtro numérico no es válido.");
+                    parametros.Add(nombre, numero);
+                    return $"@{nombre}";
                 default:
-                    sql = valor;
-                    break;
+                    parametros.Add(nombre, valor);
+                    return $"@{nombre}";
             }
-
-            return sql;
         }
 
     }

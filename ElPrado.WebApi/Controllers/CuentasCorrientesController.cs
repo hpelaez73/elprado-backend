@@ -22,6 +22,7 @@ namespace ElPrado.WebApi.Controllers
         }
 
         [HttpGet("PendientesMercadoPago")]
+        [Authorize(Policy = "Autogestion")]
         public ActionResult<ApiResponse<List<DtoCuentasCorrientes>>> PendientesMercadoPago()
         {
             ApiResponse<List<DtoCuentasCorrientes>> apiResponse = new();
@@ -36,6 +37,7 @@ namespace ElPrado.WebApi.Controllers
         }
 
         [HttpGet("PendientesMercadoPago/{codCliente}")]
+        [Authorize(Policy = "UsuarioInterno")]
         public ActionResult<ApiResponse<List<DtoCuentasCorrientes>>> PendientesMercadoPago(int codCliente)
         {
             ApiResponse<List<DtoCuentasCorrientes>> apiResponse = new();
@@ -50,6 +52,7 @@ namespace ElPrado.WebApi.Controllers
         }
 
         [HttpPost("SolicitudMercadoPago")]
+        [Authorize(Policy = "Autogestion")]
         public async Task<ActionResult<ApiResponse<string>>> SolicitudMercadoPagoAsync([FromBody] List<DtoCuotasMercadoPago> listCuotas)
         {
             ApiResponse<string> apiResponse = new();
@@ -64,6 +67,7 @@ namespace ElPrado.WebApi.Controllers
         }
 
         [HttpPost("SolicitudMercadoPagoLink")]
+        [Authorize(Policy = "UsuarioInterno")]
         public async Task<ActionResult<ApiResponse<string>>> SolicitudMercadoPagoLinkAsync([FromBody] DtoSolicitudMercadoPago dtoSolicitud)
         {
             ApiResponse<string> apiResponse = new();
@@ -87,6 +91,7 @@ namespace ElPrado.WebApi.Controllers
         }
 
         [HttpPost("ResumenCuentas")]
+        [Authorize(Policy = "UsuarioInterno")]
         public ActionResult<ApiResponse<List<DtoCuentasCorrientesResumen>>> ResumenCuentas([FromBody] DtoCuentasCorrientesResumenReq dtoCuentas)
         {
             ApiResponse<List<DtoCuentasCorrientesResumen>> apiResponse = new();
@@ -101,6 +106,7 @@ namespace ElPrado.WebApi.Controllers
         }
 
         [HttpPost("ListadoResumenCuotas")]
+        [Authorize(Policy = "UsuarioInterno")]
         public ApiResponseListado<IEnumerable<dynamic>> ListadoResumenCuotas([FromBody] DtoOpcionesListados opcionesListado)
         {
             return cuentasCorrientesService.ListadoResumenCuotas(opcionesListado);

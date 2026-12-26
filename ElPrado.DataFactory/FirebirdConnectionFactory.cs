@@ -12,7 +12,22 @@ namespace ElPrado.DataFactory
 
         public FirebirdConnectionFactory(IConfiguration config)
         {
-            _connectionString = config.GetConnectionString("DefaultConnection")!;
+            string configuredConnectionString = config.GetConnectionString("DefaultConnection")
+                ?? throw new InvalidOperationException("Falta configurar ConnectionStrings:DefaultConnection.");
+
+            var connectionStringBuilder = new FbConnectionStringBuilder(configuredConnectionString);
+            string firebirdUser = Environment.GetEnvironmentVariable("FIREBIRD_USER")
+                ?? throw new InvalidOperationException("Falta configurar la variable de entorno FIREBIRD_USER.");
+            string firebirdPassword = Environment.GetEnvironmentVariable("FIREBIRD_PASSWORD")
+                ?? throw new InvalidOperationException("Falta configurar la variable de entorno FIREBIRD_PASSWORD.");
+
+            if (string.IsNullOrWhiteSpace(firebirdUser) || string.IsNullOrWhiteSpace(firebirdPassword))
+                throw new InvalidOperationException("FIREBIRD_USER y FIREBIRD_PASSWORD deben tener valores no vacíos.");
+
+            connectionStringBuilder.UserID = firebirdUser;
+            connectionStringBuilder.Password = firebirdPassword;
+
+            _connectionString = connectionStringBuilder.ToString();
         }
 
         public IDbConnection Create()

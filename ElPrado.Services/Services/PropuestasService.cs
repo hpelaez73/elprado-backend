@@ -23,6 +23,12 @@ namespace ElPrado.Services.Services
             }
             Propuestas propuesta = resPropuesta.Valor;
 
+            if (!PuedeAccederPropuesta(propuesta.CodPropuesta))
+            {
+                resultado.Agregar("La propuesta no existe");
+                return resultado;
+            }
+
             resultado.Valor = _uow.Clientes.BuscarTitulares(propuesta.CodPropuesta);
 
             return resultado;
@@ -133,6 +139,11 @@ namespace ElPrado.Services.Services
                 return resultado;
             }
             Propuestas propuesta = resPropuesta.Valor;
+            if (!PuedeAccederPropuesta(propuesta.CodPropuesta))
+            {
+                resultado.Agregar("La propuesta no existe");
+                return resultado;
+            }
             DtoPropuestaDetalleResp? propuestaDetalle = _uow.Propuestas.BuscarPropuestaDetalle(propuesta.CodPropuesta);
 
             if (propuestaDetalle != null)
@@ -165,6 +176,11 @@ namespace ElPrado.Services.Services
                 return resultado;
             }
             Propuestas propuesta = resPropuesta.Valor;
+            if (!PuedeAccederPropuesta(propuesta.CodPropuesta))
+            {
+                resultado.Agregar("La propuesta no existe");
+                return resultado;
+            }
 
             DtoPropuestaDetalleContratosResp propuestaDetalle = new()
             {
@@ -194,6 +210,11 @@ namespace ElPrado.Services.Services
                 return resultado;
             }
             Propuestas propuesta = resPropuesta.Valor;
+            if (!PuedeAccederPropuesta(propuesta.CodPropuesta))
+            {
+                resultado.Agregar("La propuesta no existe");
+                return resultado;
+            }
 
             resultado.Valor = _uow.Propuestas.DetalleHistorialTitulares(propuesta.CodPropuesta);
             return resultado;
@@ -221,6 +242,11 @@ namespace ElPrado.Services.Services
             }
             resultado.Valor = propuesta;
             return resultado;
+        }
+
+        private bool PuedeAccederPropuesta(int codPropuesta)
+        {
+            return _userContext.GetCodCliente() == 0 || _userContext.GetCodPropuesta() == codPropuesta;
         }
 
         public ApiResponseListado<IEnumerable<dynamic>> ListadoTitulares(DtoOpcionesListados opcionesListado)

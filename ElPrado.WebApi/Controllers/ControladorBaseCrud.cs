@@ -11,7 +11,7 @@ namespace ElPrado.WebApi.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    [Authorize]
+    [Authorize(Policy = "UsuarioInterno")]
     public class ControladorBaseCrud<TEntidad, TDto> : ControladorBase
         where TEntidad : Entidades, new()
         where TDto : DtoBase

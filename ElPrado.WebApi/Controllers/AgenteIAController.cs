@@ -1,12 +1,14 @@
 ﻿using ElPrado.Dto.Dtos;
 using ElPrado.Services.Interfaces;
 using ElPrado.Services.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ElPrado.WebApi.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize(Policy = "UsuarioInterno")]
     public class AgenteIAController : ControllerBase
     {
         private readonly AgenteIAService _agenteIAService;

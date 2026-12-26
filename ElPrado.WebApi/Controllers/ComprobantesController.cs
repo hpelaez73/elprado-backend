@@ -33,6 +33,7 @@ namespace ElPrado.WebApi.Controllers
         }
 
         [HttpPost("Visualizar")]
+        [Authorize(Policy = "UsuarioInterno")]
         public async Task<ActionResult<ApiResponse<DtoComprobantes>>> VisualizarAsync([FromBody] DtoComprobanteReq dtoComprobante)
         {
             ApiResponse<DtoComprobantes> apiResponse = new();
@@ -47,6 +48,7 @@ namespace ElPrado.WebApi.Controllers
         }
 
         [HttpGet("PeriodosFacturacion")]
+        [Authorize(Policy = "Autogestion")]
         public async Task<ActionResult<ApiResponse<List<int>>>> PeriodosFacturacionAsync()
         {
             ApiResponse<List<int>> apiResponse = new();
@@ -62,6 +64,7 @@ namespace ElPrado.WebApi.Controllers
         }
 
         [HttpGet("Facturas/{periodo}")]
+        [Authorize(Policy = "Autogestion")]
         public async Task<ApiResponse<IEnumerable<DtoComprobantesFacturasElectronicas>>> FacturasAsync(int periodo)
         {
             ApiResponse<IEnumerable<DtoComprobantesFacturasElectronicas>> apiResponse = new()
@@ -72,6 +75,7 @@ namespace ElPrado.WebApi.Controllers
         }
 
         [HttpGet("Factura/{year}/{fileName}")]
+        [Authorize(Policy = "UsuarioInterno")]
         public IActionResult DescargarFactura(string year, string fileName)
         {
             if (!_pdfStorageService.Exists(fileName, year))
@@ -82,6 +86,7 @@ namespace ElPrado.WebApi.Controllers
         }
 
         [HttpPost("Factura")]
+        [Authorize(Policy = "Autogestion")]
         public async Task<IActionResult> DescargarFacturaAsync([FromBody] DtoComprobanteReq dtoComprobante)
         {
             DocFactura? factura = await comprobantesService.FacturaPdfAsync(dtoComprobante.CodTalonario, dtoComprobante.NroComprobante);
@@ -127,12 +132,14 @@ namespace ElPrado.WebApi.Controllers
 
         #region Envio de facturas
         [HttpPost("ListadoFacturasEnviar")]
+        [Authorize(Policy = "UsuarioInterno")]
         public async Task<ApiResponseListado<IEnumerable<dynamic>>> ListadoFacturasEnviarAsync([FromBody] DtoOpcionesListados opcionesListado)
         {
             return await comprobantesService.ListadoFacturasEnviarAsync(opcionesListado);
         }
 
         [HttpPost("RegistrarEnvio")]
+        [Authorize(Policy = "UsuarioInterno")]
         public async Task<ActionResult<ApiResponse<int>>> RegistrarEnvioAsync([FromBody] DtoRegistrarEnvioListReq listSolicitud)
         {
             ApiResponse<int> apiResponse = new();
@@ -147,6 +154,7 @@ namespace ElPrado.WebApi.Controllers
         }
 
         [HttpPost("ListadoColaEnvioEstados")]
+        [Authorize(Policy = "UsuarioInterno")]
         public async Task<ApiResponseListado<IEnumerable<dynamic>>> ListadoColaEnvioEstadosAsync([FromBody] DtoOpcionesListados opcionesListado)
         {
             return await comprobantesService.ListadoColaEnvioEstadosAsync(opcionesListado);
@@ -155,12 +163,14 @@ namespace ElPrado.WebApi.Controllers
         #endregion
 
         [HttpPost("ListadoComprobantesPropuesta")]
+        [Authorize(Policy = "UsuarioInterno")]
         public async Task<ApiResponseListado<IEnumerable<dynamic>>> ListadoComprobantesPropuestaAsync([FromBody] DtoOpcionesListados opcionesListado)
         {
             return await comprobantesService.ListadoComprobantesPropuestaAsync(opcionesListado);
         }
 
         [HttpGet("ComprobantesSinCae")]
+        [Authorize(Policy = "UsuarioInterno")]
         public async Task<ApiResponse<IEnumerable<DtoComprobantesSinCae>>> ComprobantesSinCaeAsync()
         {
             ApiResponse<IEnumerable<DtoComprobantesSinCae>> apiResponse = new()
@@ -171,6 +181,7 @@ namespace ElPrado.WebApi.Controllers
         }
 
         [HttpPost("SolicitarCae")]
+        [Authorize(Policy = "UsuarioInterno")]
         public async Task<ActionResult<ApiResponse<int>>> SolicitarCaeAsync()
         {
             ApiResponse<int> apiResponse = new();
@@ -187,30 +198,35 @@ namespace ElPrado.WebApi.Controllers
         #region AFIP
 
         [HttpGet("Afip/EstadoServicio")]
+        [Authorize(Policy = "UsuarioInterno")]
         public async Task<ApiResponse<DtoAfipWsfe>> AfipEstadoServicioAsync()
         {
             return await _afipWsfeGateway.ConsultarEstadoServicioAsync();
         }
 
         [HttpGet("Afip/UltimoComprobante")]
+        [Authorize(Policy = "UsuarioInterno")]
         public async Task<ApiResponse<DtoAfipWsfe>> AfipUltimoComprobanteAsync([FromBody] DtoAfipWsfeUltimoReq dtoUltimoReq)
         {
             return await _afipWsfeGateway.ConsultarUltimoComprobanteAsync(dtoUltimoReq.CodTipoComprobante, dtoUltimoReq.CodTalonario);
         }
 
         [HttpPost("Afip/ActualizarCAE")]
+        [Authorize(Policy = "UsuarioInterno")]
         public async Task<ApiResponse<DtoAfipWsfe>> AfipActualizarCAEAsync([FromBody] DtoAfipWsfeSolicitarReq dtoAfipWsfe)
         {
             return await _afipWsfeGateway.ActualizarCAEAsync(dtoAfipWsfe.CodTalonario, dtoAfipWsfe.NroComprobante);
         }
 
         [HttpPost("Afip/SolicitarCAE")]
+        [Authorize(Policy = "UsuarioInterno")]
         public async Task<ApiResponse<DtoAfipWsfe>> AfipSolicitarCAEAsync([FromBody] DtoAfipWsfeSolicitarReq dtoAfipWsfe)
         {
             return await _afipWsfeGateway.SolicitarCAEAsync(dtoAfipWsfe.CodTalonario, dtoAfipWsfe.NroComprobante);
         }
 
         [HttpPost("Afip/Comprobante")]
+        [Authorize(Policy = "UsuarioInterno")]
         public async Task<ApiResponse<DtoAfipWsfeConsultaDetalle>> AfipComprobanteAsync([FromBody] DtoAfipWsfeSolicitarReq dtoAfipWsfe)
         {
             ApiResponse<DtoAfipWsfeConsultaDetalle> respuesta = await _afipWsfeGateway.ConsultarComprobanteAsync(dtoAfipWsfe.CodTalonario, dtoAfipWsfe.NroComprobante);

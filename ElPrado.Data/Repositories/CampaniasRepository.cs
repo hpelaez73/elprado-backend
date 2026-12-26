@@ -60,7 +60,14 @@ namespace ElPrado.Data.Repositories
                 return new ApiResponseListado<IEnumerable<dynamic>>();
             }
 
-            string sqlFrom = $"FROM GET_CAMPANIAS_PROPUESTA({codigo}, {codUsuario}) CP";
+            if (!int.TryParse(codigo, out int codPropuesta) || !int.TryParse(codUsuario, out int usuario))
+            {
+                return new ApiResponseListado<IEnumerable<dynamic>>();
+            }
+            funcionesListados.AgregarParametro("codPropuesta", codPropuesta);
+            funcionesListados.AgregarParametro("codUsuario", usuario);
+
+            const string sqlFrom = "FROM GET_CAMPANIAS_PROPUESTA(@codPropuesta, @codUsuario) CP";
             string sqlCant = $"SELECT COUNT(*) {sqlFrom}";
             string sql = $@"SELECT {funcionesListados.ParseSqlPaginado(sqlCant, _connection, _transaction)}
                             CP.* 

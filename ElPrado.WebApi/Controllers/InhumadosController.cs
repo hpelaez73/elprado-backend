@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace ElPrado.WebApi.Controllers
 {
+    [Authorize(Policy = "UsuarioInterno")]
     public class InhumadosController : ControladorBase
     {
         private InhumadosService inhumadosService => (_servicio as InhumadosService)!;

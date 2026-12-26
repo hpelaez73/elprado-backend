@@ -3,11 +3,13 @@ using ElPrado.Data.Interfaces;
 using ElPrado.Dto.Dtos;
 using ElPrado.Services;
 using ElPrado.Services.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ElPrado.WebApi.Controllers
 {
     [Route("api/estadisticas/parcelas")]
+    [Authorize(Policy = "UsuarioInterno")]
     public sealed class EstadisticasController : ControladorBase
     {
         private EstadisticasService Estadisticas => (EstadisticasService)_servicio;

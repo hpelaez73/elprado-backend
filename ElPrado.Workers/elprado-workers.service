@@ -10,6 +10,7 @@ RestartSec=10
 KillSignal=SIGINT
 SyslogIdentifier=dotnet-elprado-worker
 User=www-data
+EnvironmentFile=/etc/elprado/firebird.env
 Environment=DOTNET_ENVIRONMENT=Production
 Environment=DOTNET_PRINT_TELEMETRY_MESSAGE=false
 

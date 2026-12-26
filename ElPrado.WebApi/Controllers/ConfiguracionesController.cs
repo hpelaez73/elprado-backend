@@ -2,10 +2,12 @@
 using ElPrado.Dto.Dtos;
 using ElPrado.Services;
 using ElPrado.Services.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ElPrado.WebApi.Controllers
 {
+    [Authorize(Policy = "UsuarioInterno")]
     public class ConfiguracionesController : ControladorBase
     {
         private ConfiguracionesService configuracionesService => (_servicio as ConfiguracionesService)!;

@@ -149,10 +149,13 @@ namespace ElPrado.Data.Repositories
                 }
             }
 
-            string sqlFrom = @$"FROM CONSULTA_FACTURAS_ENVIAR_MAIL({codPropuesta},
-                                {(fechaDesde == default ? "NULL" : $"'{fechaDesde:yyyy-MM-dd}'")},
-                                {(fechaHasta == default ? "NULL" : $"'{fechaHasta:yyyy-MM-dd}'")}, 
-                                {(soloNuevo ? 1 : 0)}, {(posteriorSolicitud ? 1 : 0)}) C";
+            funcionesListados.AgregarParametro("codPropuesta", codPropuesta);
+            funcionesListados.AgregarParametro("fechaDesde", fechaDesde == default ? null : fechaDesde);
+            funcionesListados.AgregarParametro("fechaHasta", fechaHasta == default ? null : fechaHasta);
+            funcionesListados.AgregarParametro("soloNuevo", soloNuevo ? 1 : 0);
+            funcionesListados.AgregarParametro("posteriorSolicitud", posteriorSolicitud ? 1 : 0);
+            const string sqlFrom = @"FROM CONSULTA_FACTURAS_ENVIAR_MAIL(@codPropuesta,
+                                @fechaDesde, @fechaHasta, @soloNuevo, @posteriorSolicitud) C";
 
             string sqlCant = $@"SELECT COUNT(*) {sqlFrom}";
             
@@ -191,7 +194,13 @@ namespace ElPrado.Data.Repositories
                 return new ApiResponseListado<IEnumerable<dynamic>>();
             }
 
-            string sqlFrom = $"FROM GET_COMPROBANTES_PROPUESTA({ codigo }) CP";
+            if (!int.TryParse(codigo, out int codPropuesta))
+            {
+                return new ApiResponseListado<IEnumerable<dynamic>>();
+            }
+            funcionesListados.AgregarParametro("codPropuesta", codPropuesta);
+
+            const string sqlFrom = "FROM GET_COMPROBANTES_PROPUESTA(@codPropuesta) CP";
             string sqlCant = $"SELECT COUNT(*) {sqlFrom}";
             string sql = $@"SELECT {funcionesListados.ParseSqlPaginado(sqlCant, _connection, _transaction)}
                             CP.* 
