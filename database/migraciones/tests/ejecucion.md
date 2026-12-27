@@ -65,3 +65,25 @@ la recuperación con identidad anterior/nueva, propietario, autor, motivo y
 evidencia produjo exactamente un evento `RECUPERACION`. El catálogo de
 privilegios devolvió `EJECUCION_PUBLICA = 0` para
 `SPDB_RECUPERAR_BLOQUEO_DEPLOY`.
+
+## Corrección de hallazgos M55A
+
+El 27 de diciembre de 2026, en Firebird `3.0.10` y bases ISO8859_1 nuevas creadas con
+`New-MotorAuxiliar.ps1` (página 4096), terminaron sin errores con `isql -b`:
+`suite.sql`, `client-suite.sql`, los tres `client-privilegios-*.sql`,
+`client-inventario-interno.sql`, los scripts de bloqueo, `inventario-canonico.sql` y
+`cliente-integracion.sql`. `client-bloqueo-conflicto.sql` falló por
+`EX_MIG_BLOQUEO_ACTIVO`, como corresponde.
+
+Para comprobar que las pruebas detectan los defectos se retiró, de a una y en copias
+temporales, cada regla corregida: 11 variantes del motor central y 12 del cliente. Todas
+hicieron fallar la prueba correspondiente. `M55A-14-exclusiones.sql` también falla contra
+el motor cliente anterior.
+
+La escritura simultánea con la publicación (H14) se prueba con
+`validacion-integral/M55A-Concurrencia`: 90 casos que combinan cinco aislamientos, seis
+escrituras y tres órdenes. El motor sin bloqueo de fila cumplió 42; el corregido, 90.
+Quitar cada parte del bloqueo por separado (cuatro variantes) hizo fallar la prueba.
+
+`MetadatosFirebirdTests` conservó los 25 hashes documentados en
+[resultados-metadatos.md](resultados-metadatos.md).

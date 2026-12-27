@@ -26,7 +26,7 @@ El repositorio SHALL permitir crear, cambiar o eliminar el hash oficial vigente 
 - **THEN** el repositorio rechaza la operación aunque el hash anterior coincida
 
 ### Requirement: Sellado de la publicación confirmada
-El repositorio SHALL aceptar las auditorías de una publicación únicamente en la transacción que la crea. Una vez confirmada, SHALL rechazar auditorías nuevas aunque siga `PENDIENTE` de consolidación, y SHALL impedir que un detalle entre o salga de un script publicado.
+El repositorio SHALL aceptar las auditorías de una publicación únicamente en la transacción que la crea. Una vez confirmada, SHALL rechazar auditorías nuevas aunque siga `PENDIENTE` de consolidación, y SHALL impedir que un detalle entre o salga de un script publicado. El contenido confirmado SHALL ser el que veía la transacción que publica, aunque otras transacciones escriban al mismo tiempo.
 
 #### Scenario: Auditorías junto con la publicación
 - **WHEN** una transacción crea la publicación y registra sus auditorías antes de confirmar
@@ -39,6 +39,14 @@ El repositorio SHALL aceptar las auditorías de una publicación únicamente en 
 #### Scenario: Traslado de un detalle publicado
 - **WHEN** se intenta reasignar un detalle desde un script publicado a otro no publicado, o a la inversa
 - **THEN** el repositorio rechaza la operación y ambos scripts conservan sus detalles
+
+#### Scenario: Escritura simultánea con la publicación
+- **WHEN** una transacción que no ve la publicación, por haber empezado antes o porque aún no se confirmó, intenta cambiar la cabecera o los detalles del script
+- **THEN** el repositorio rechaza la escritura y el script publicado conserva su contenido
+
+#### Scenario: Publicación con una escritura en curso
+- **WHEN** se publica un script mientras otra transacción tiene cambios sin confirmar en su cabecera o sus detalles
+- **THEN** la publicación se rechaza, o espera e incluye esos cambios, pero nunca se confirma con un contenido distinto del que veía
 
 ### Requirement: Identidad inequívoca de auditoría de origen
 El repositorio SHALL identificar cada auditoría de origen con el mismo valor entero positivo que la identifica en la base cliente. SHALL rechazar valores ausentes, no numéricos, cero o negativos, y una misma auditoría SHALL figurar una sola vez por operación.

@@ -1,6 +1,7 @@
 // Ronda 4 (M55A-27 a M55A-30): contrato central-cliente. Ejecutar desde la raíz del repositorio.
 // Simula capacidad de representación; no certifica publicación ni ejecución. Todo termina en ROLLBACK,
-// porque una publicación confirmada no puede borrarse.
+// porque una publicación confirmada no puede borrarse. La única excepción es la publicación de
+// Confirmed(), que M55A-28 necesita ver desde otra transacción: se crea una vez y se reutiliza.
 using System.Security.Cryptography;
 using System.Text;
 using FirebirdSql.Data.FirebirdClient;
@@ -14,6 +15,7 @@ foreach (var (id, run) in cases)
     if (args.Length > 0 && !args.Contains(id)) continue;
     unmet = 0;
     Console.WriteLine(id);
+    if (id == "M55A-28") await Confirmed();
     var before = await Residue();
     await using (var central = await Session.Open("MIG_REPOSITORIO"))
     await using (var local = await Session.Open("MIG_DEV"))
@@ -58,7 +60,7 @@ async Task M27(Session r, Session c)
 
     await Audit(r, pub, op, "1");
     await Rejected("auditoría repetida '1'", () => Audit(r, pub, op, "1"));
-    foreach (var alias in new[] { "01", " 1", "+1", "abc", "" })
+    foreach (var alias in new[] { "01", " 1", "+1", "abc", "", "0", "-1" })
         await Rejected($"H04: identificador de auditoría no canónico '{alias}'", () => Audit(r, pub, op, alias));
     var other = Guid.NewGuid().ToString();
     var (_, pub2) = await Publish(r, other, "M55A-27-b.sql");
@@ -89,7 +91,14 @@ async Task M28(Session r, Session c)
 
     await r.Exec($"UPDATE DB_PUBLICACIONES_MIGRACIONES SET ESTADO_CONSOLIDACION = 'CONSOLIDADA', FECHA_CONSOLIDACION_UTC = CURRENT_TIMESTAMP WHERE COD_PUBLICACION = {pub}");
     await Rejected("H01: auditoría nueva en publicación ya consolidada", () => Audit(r, pub, op, audits[2]));
-    await Rejected("H01: modificar auditoría publicada", () => r.Exec($"UPDATE DB_PUBLICACIONES_AUDITORIAS SET ID_AUDITORIA_ORIGEN = 'x' WHERE COD_PUBLICACION = {pub}"));
+    await Rejected("H01: modificar auditoría publicada", () => r.Exec($"UPDATE DB_PUBLICACIONES_AUDITORIAS SET ID_AUDITORIA_ORIGEN = 2147483647 WHERE COD_PUBLICACION = {pub}"));
+    var (oldOp, oldPub) = await Confirmed();
+    var auditsBefore = await r.Text($"SELECT LIST(ID_AUDITORIA_ORIGEN) FROM DB_PUBLICACIONES_AUDITORIAS WHERE COD_PUBLICACION = {oldPub}");
+    await Rejected("H01: auditoría desde otra transacción en publicación PENDIENTE", () => Audit(r, oldPub, oldOp, "2"), "EX_MIG_AUDITORIA_INMUTABLE");
+    await r.Exec($"UPDATE DB_PUBLICACIONES_MIGRACIONES SET ESTADO_CONSOLIDACION = 'CONSOLIDADA', FECHA_CONSOLIDACION_UTC = CURRENT_TIMESTAMP WHERE COD_PUBLICACION = {oldPub}");
+    await Rejected("H01: auditoría desde otra transacción en publicación CONSOLIDADA", () => Audit(r, oldPub, oldOp, "2"), "EX_MIG_AUDITORIA_INMUTABLE");
+    Check("la publicación confirmada conserva su conjunto de auditorías", auditsBefore == "1"
+        && await r.Text($"SELECT LIST(ID_AUDITORIA_ORIGEN) FROM DB_PUBLICACIONES_AUDITORIAS WHERE COD_PUBLICACION = {oldPub}") == auditsBefore);
     var draft = await Script(r, "M55A-28-sin-publicar.sql");
     await Detail(r, draft, "M55A28_X", "ALTA", null, Hash("x"), 9);
     await Rejected("H01: mover un detalle ajeno hacia un script publicado", () => r.Exec($"UPDATE DB_SCRIPTS_MIGRACIONES_OBJETOS SET COD_SCRIPT = {script} WHERE COD_SCRIPT = {draft}"));
@@ -111,9 +120,10 @@ async Task M29(Session r, Session c)
         ("DB_SCRIPTS_MIGRACIONES_OBJETOS.HASH_RESULTANTE", "DB_MIGRACIONES_OBJETOS.HASH_RESULTANTE"),
         ("DB_SCRIPTS_MIGRACIONES_OBJETOS.SQL_TEXT", "DB_AUDITORIA_CAMBIOS.SQL_TEXT"),
         ("DB_HASHES_OBJETOS.HASH_OFICIAL", "DB_HASHES_OBJETOS.HASH_OFICIAL"),
+        ("DB_PUBLICACIONES_AUDITORIAS.ID_AUDITORIA_ORIGEN", "DB_AUDITORIA_CAMBIOS.COD_AUDITORIA"),
     };
     foreach (var (a, b) in pairs) Console.WriteLine($"  tipo {a} = {await Type(r, a)} ; {b} = {await Type(c, b)}");
-    foreach (var i in new[] { 0, 1, 6, 7, 9 }) Check($"tipo físico idéntico: {pairs[i].Item1}", await Type(r, pairs[i].Item1) == await Type(c, pairs[i].Item2));
+    foreach (var i in new[] { 0, 1, 6, 7, 9, 10 }) Check($"tipo físico idéntico: {pairs[i].Item1}", await Type(r, pairs[i].Item1) == await Type(c, pairs[i].Item2));
 
     var hash = Hash("CREATE TABLE Ñ");
     var name31 = "M55A29_" + new string('N', 24);
@@ -158,24 +168,33 @@ async Task M30(Session r, Session c)
         await LocalDetail(c, await Consolidate(c, op, script, file), obj, change, before, after, 1);
         return script;
     }
-    // Control: sin publicación vinculada, el mismo UPDATE funciona; el rechazo posterior se debe al trigger.
+    const string unsupported = "EX_MIG_HASH_SIN_RESPALDO";
+    Task Official(string hash, int script) => r.Exec($"UPDATE DB_HASHES_OBJETOS SET HASH_OFICIAL = '{hash}', COD_SCRIPT = {script} WHERE NOMBRE_OBJETO = '{obj}'");
+    // El hash vigente sólo sigue a una publicación: el de un script sin publicar se rechaza.
     var draft = await Script(r, "M55A-30-control.sql");
-    await r.Exec($"INSERT INTO DB_HASHES_OBJETOS (TIPO_OBJETO, NOMBRE_OBJETO, HASH_OFICIAL, COD_SCRIPT) VALUES ('TABLE', 'M55A30_CONTROL', '{h1}', {draft})");
-    Check("control: hash de script no publicado puede actualizarse", await Observe(() => r.Exec($"UPDATE DB_HASHES_OBJETOS SET HASH_OFICIAL = '{h2}' WHERE NOMBRE_OBJETO = 'M55A30_CONTROL'")) == "PERMITIDO");
+    await Detail(r, draft, obj, "ALTA", null, h1, 1);
+    await Rejected("H06 central: hash de un script no publicado", () => r.Exec($"INSERT INTO DB_HASHES_OBJETOS (TIPO_OBJETO, NOMBRE_OBJETO, HASH_OFICIAL, COD_SCRIPT) VALUES ('TABLE', '{obj}', '{h1}', {draft})"), unsupported);
+    await r.Exec($"DELETE FROM DB_SCRIPTS_MIGRACIONES_OBJETOS WHERE COD_SCRIPT = {draft}");
 
     var s1 = await Step("ALTA", null, h1, "M55A-30-1.sql");
     await r.Exec($"INSERT INTO DB_HASHES_OBJETOS (TIPO_OBJETO, NOMBRE_OBJETO, HASH_OFICIAL, COD_SCRIPT) VALUES ('TABLE', '{obj}', '{h1}', {s1})");
     await c.Exec($"INSERT INTO DB_HASHES_OBJETOS (TIPO_OBJETO, NOMBRE_OBJETO, HASH_LOCAL, HASH_ACTUAL, HASH_OFICIAL, VERSION_CANONICALIZACION) VALUES ('TABLE', '{obj}', '{h1}', '{h1}', '{h1}', 1)");
+    await Rejected("H06 central: cambio sin publicación que lo respalde", () => Official(h2, s1), unsupported);
     var s2 = await Step("MODIFICACION", h1, h2, "M55A-30-2.sql");
-    await Allowed("H06 central: MODIFICACION actualiza el hash oficial vigente", () => r.Exec($"UPDATE DB_HASHES_OBJETOS SET HASH_OFICIAL = '{h2}', COD_SCRIPT = {s2} WHERE NOMBRE_OBJETO = '{obj}'"));
+    await Rejected("H06 central: hash distinto del declarado", () => Official(Hash("v3"), s2), unsupported);
+    await Allowed("H06 central: MODIFICACION actualiza el hash oficial vigente", () => Official(h2, s2));
     await Allowed("cliente: MODIFICACION actualiza referencias", () => c.Exec($"UPDATE DB_HASHES_OBJETOS SET HASH_LOCAL = '{h2}', HASH_ACTUAL = '{h2}', HASH_OFICIAL = '{h2}' WHERE NOMBRE_OBJETO = '{obj}'"));
-    await Step("BAJA", h2, null, "M55A-30-3.sql");
+    var s3 = await Step("MODIFICACION", h2, h1, "M55A-30-3.sql");
+    await Allowed("H06 central: el hash vuelve a v1 con una publicación nueva", () => Official(h1, s3));
+    await Rejected("H06 central: reutilizar la publicación v1 -> v2, que ya no es la última", () => Official(h2, s2), unsupported);
+    await Rejected("H06 central: eliminar el hash sin una BAJA publicada", () => r.Exec($"DELETE FROM DB_HASHES_OBJETOS WHERE NOMBRE_OBJETO = '{obj}'"), unsupported);
+    await Step("BAJA", h1, null, "M55A-30-4.sql");
     await Allowed("H06 central: BAJA elimina el hash oficial vigente", () => r.Exec($"DELETE FROM DB_HASHES_OBJETOS WHERE NOMBRE_OBJETO = '{obj}'"));
     await Allowed("cliente: BAJA deja ausencia sin hash", () => c.Exec($"UPDATE DB_HASHES_OBJETOS SET HASH_LOCAL = NULL, HASH_ACTUAL = NULL, HASH_OFICIAL = NULL, EXISTE_ACTUAL = 0 WHERE NOMBRE_OBJETO = '{obj}'"));
     Console.WriteLine($"  hash oficial central al final: {await r.Text($"SELECT COALESCE((SELECT CASE HASH_OFICIAL WHEN '{h1}' THEN 'v1 (obsoleto)' ELSE 'v2' END FROM DB_HASHES_OBJETOS WHERE NOMBRE_OBJETO = '{obj}'), 'ausente') FROM RDB$DATABASE")}");
-    var history = $"ALTA:-:{h1},MODIFICACION:{h1}:{h2},BAJA:{h2}:-";
-    Check("central: historial de tres cambios intacto", await r.Text($"SELECT LIST(X) FROM (SELECT TRIM(TIPO_CAMBIO) || ':' || TRIM(COALESCE(HASH_OFICIAL_ANTERIOR, '-')) || ':' || TRIM(COALESCE(HASH_RESULTANTE, '-')) X FROM DB_SCRIPTS_MIGRACIONES_OBJETOS WHERE NOMBRE_OBJETO = '{obj}' ORDER BY COD_SCRIPT)") == history);
-    Check("cliente: historial de tres cambios intacto", await c.Text($"SELECT LIST(X) FROM (SELECT TRIM(TIPO_CAMBIO) || ':' || TRIM(COALESCE(HASH_ANTERIOR, '-')) || ':' || TRIM(COALESCE(HASH_RESULTANTE, '-')) X FROM DB_MIGRACIONES_OBJETOS WHERE NOMBRE_OBJETO = '{obj}' ORDER BY COD_MIGRACION)") == history);
+    var history = $"ALTA:-:{h1},MODIFICACION:{h1}:{h2},MODIFICACION:{h2}:{h1},BAJA:{h1}:-";
+    Check("central: historial de cuatro cambios intacto", await r.Text($"SELECT LIST(X) FROM (SELECT TRIM(TIPO_CAMBIO) || ':' || TRIM(COALESCE(HASH_OFICIAL_ANTERIOR, '-')) || ':' || TRIM(COALESCE(HASH_RESULTANTE, '-')) X FROM DB_SCRIPTS_MIGRACIONES_OBJETOS WHERE NOMBRE_OBJETO = '{obj}' ORDER BY COD_SCRIPT)") == history);
+    Check("cliente: historial de cuatro cambios intacto", await c.Text($"SELECT LIST(X) FROM (SELECT TRIM(TIPO_CAMBIO) || ':' || TRIM(COALESCE(HASH_ANTERIOR, '-')) || ':' || TRIM(COALESCE(HASH_RESULTANTE, '-')) X FROM DB_MIGRACIONES_OBJETOS WHERE NOMBRE_OBJETO = '{obj}' ORDER BY COD_MIGRACION)") == history);
     await Rejected("central: contenido histórico publicado inmutable", () => r.Exec($"UPDATE DB_SCRIPTS_MIGRACIONES_OBJETOS SET HASH_RESULTANTE = '{h2}' WHERE COD_SCRIPT = {s1}"));
 }
 
@@ -186,10 +205,22 @@ static async Task<(int Script, int Publication)> Publish(Session r, string op, s
     await Detail(r, script, "M55A_OBJETO", "ALTA", null, Hash(name), 1);
     return (script, int.Parse(await r.Text("INSERT INTO DB_PUBLICACIONES_MIGRACIONES (ID_OPERACION, COD_SCRIPT, COD_ENTORNO_ORIGEN, AUTOR_ID) VALUES (@o, @s, (SELECT COD_ENTORNO FROM DB_ENTORNOS WHERE NOMBRE = 'DEV'), 'M55A') RETURNING COD_PUBLICACION", ("@o", op), ("@s", script))));
 }
+static async Task<(string Op, int Publication)> Confirmed()
+{
+    const string op = "28282828-2828-2828-2828-282828282828";
+    await using var r = await Session.Open("MIG_REPOSITORIO");
+    var existing = await r.Text($"SELECT COD_PUBLICACION FROM DB_PUBLICACIONES_MIGRACIONES WHERE ID_OPERACION = '{op}' AND ESTADO_CONSOLIDACION = 'PENDIENTE'");
+    if (existing != "") return (op, int.Parse(existing));
+    var (_, pub) = await Publish(r, op, "M55A-28-confirmada.sql");
+    await Audit(r, pub, op, "1");
+    await r.Tx.CommitAsync();
+    return (op, pub);
+}
 static async Task<int> Consolidate(Session c, string op, int script, string name) => int.Parse(await c.Text("INSERT INTO DB_MIGRACIONES (ID_OPERACION, COD_SCRIPT_OFICIAL, NOMBRE_SCRIPT_OFICIAL, ORIGEN) VALUES (@o, @s, @n, 'DEV') RETURNING COD_MIGRACION", ("@o", op), ("@s", script), ("@n", name)));
 static Task Detail(Session r, int script, string obj, string change, string? before, string? after, int order) => r.Exec("INSERT INTO DB_SCRIPTS_MIGRACIONES_OBJETOS (COD_SCRIPT, ORDEN_EJECUCION, TIPO_OBJETO, NOMBRE_OBJETO, TIPO_CAMBIO, HASH_OFICIAL_ANTERIOR, HASH_RESULTANTE, SQL_TEXT) VALUES (@s, @i, 'TABLE', @n, @c, @a, @b, 'M55A')", ("@s", script), ("@i", order), ("@n", obj), ("@c", change), ("@a", before), ("@b", after));
 static Task LocalDetail(Session c, int migration, string obj, string change, string? before, string? after, int order) => c.Exec("INSERT INTO DB_MIGRACIONES_OBJETOS (COD_MIGRACION, ORDEN_EJECUCION, TIPO_OBJETO, NOMBRE_OBJETO, TIPO_CAMBIO, HASH_ANTERIOR, HASH_RESULTANTE) VALUES (@s, @i, 'TABLE', @n, @c, @a, @b)", ("@s", migration), ("@i", order), ("@n", obj), ("@c", change), ("@a", before), ("@b", after));
-static Task Audit(Session r, int pub, string op, string id) => r.Exec("INSERT INTO DB_PUBLICACIONES_AUDITORIAS (COD_PUBLICACION, ID_OPERACION, ID_AUDITORIA_ORIGEN) VALUES (@p, @o, @a)", ("@p", pub), ("@o", op), ("@a", id));
+// Literal y no parámetro: el driver convertiría el texto a entero antes de que lo evalúe el servidor.
+static Task Audit(Session r, int pub, string op, string id) => r.Exec($"INSERT INTO DB_PUBLICACIONES_AUDITORIAS (COD_PUBLICACION, ID_OPERACION, ID_AUDITORIA_ORIGEN) VALUES (@p, @o, '{id}')", ("@p", pub), ("@o", op));
 static string Hash(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
 static Task<string> Type(Session s, string column)
 {
@@ -215,7 +246,7 @@ static async Task<string> Residue()
 static string Short(string s) => s.Split(' ')[0];
 static async Task<string> Observe(Func<Task> action) { try { await action(); return "PERMITIDO"; } catch (FbException ex) { return $"RECHAZADO {ex.SQLSTATE} {ex.Message.ReplaceLineEndings(" / ")}"; } }
 void Check(string label, bool ok) { if (!ok) unmet++; Console.WriteLine($"  {(ok ? "CUMPLE   " : "NO CUMPLE")} {label}"); }
-async Task Rejected(string label, Func<Task> action) { var r = await Observe(action); Check($"{label} -> {r}", r != "PERMITIDO"); }
+async Task Rejected(string label, Func<Task> action, string expected = "") { var r = await Observe(action); Check($"{label} -> {r}", r != "PERMITIDO" && r.Contains(expected)); }
 async Task Allowed(string label, Func<Task> action) { var r = await Observe(action); Check($"{label} -> {r}", r == "PERMITIDO"); }
 
 sealed class Session : IAsyncDisposable

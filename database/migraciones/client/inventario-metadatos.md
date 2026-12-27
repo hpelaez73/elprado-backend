@@ -103,6 +103,12 @@ signos `$`. Las reglas locales usan la coincidencia exacta o por prefijo de
 `DB_REGLAS_EXCLUSION`; `DB_OBJETOS_DESCARTADOS` se informa separadamente como
 descarte local. No se excluyen prefijos genéricos del negocio.
 
+La lista de objetos internos está en `SPDB_ES_OBJETO_INTERNO`, que recibe tipo y
+nombre. La usan este inventario y el trigger `DDL_AUDITAR_DB`: lo que el inventario
+clasifica `INTERNO` es exactamente lo que la auditoría omite por ser del motor. Un
+objeto de negocio con prefijo `DB_`, `SPDB_`, `EX_` o `DDL_`, o con el nombre de uno
+interno pero de otro tipo, se clasifica y se audita como negocio.
+
 En Firebird 3.0.10 se instalaron los procedimientos sobre las tres fixtures.
 `tests/inventario-canonico.sql` pasó en las tres, verificando una identity,
 índices de restricciones, un nombre de negocio `DB_`, una exclusión local,

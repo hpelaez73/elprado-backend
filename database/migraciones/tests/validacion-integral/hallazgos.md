@@ -17,3 +17,23 @@
 | H13 | `MIG_REPOSITORIO` no refleja el código central vigente. | Confirmado en M55A-29. Sus dominios de texto son UTF8, mientras `repository/domains.sql` hereda ISO8859_1 desde la corrección H07. Un nombre con `€` se acepta en el central y no puede consolidarse en el cliente. Con el código vigente se espera un rechazo en ambos, pero no se verificó. Los triggers involucrados en H01 y H06 coinciden con el repositorio. Propuesta: reinstalar `MIG_REPOSITORIO`, con autorización expresa, y repetir M55A-29. | M55A-29. | Medio: desvío del entorno de prueba; exige reinstalación. |
 
 Al confirmarse un hallazgo se agregará: código/ubicación, requisito, reproducción mínima, esperado, observado, severidad, impacto GO/NO-GO y propuesta. No se modificará código productivo sin autorización.
+
+## Estado tras la corrección (2026-12-27)
+
+La tabla anterior conserva el hallazgo original. Las correcciones pertenecen al change `migraciones-corregir-hallazgos-motores-sql`.
+
+| ID | Estado | Corrección | Evidencia |
+|---|---|---|---|
+| H01 | **Corregido**; la variante concurrente se trató como H14 | `BI_DB_PUBLICACIONES_AUD` exige la transacción de creación y estado `PENDIENTE`; `BIUD_DB_SCRIPTS_MIG_OBJ` comprueba origen y destino. | M55A-08 y M55A-28 PASS, [resultados](resultados.md#revalidación-tras-la-corrección-2026-12-27) |
+| H02 | **Corregido** | `DDL_AUDITAR_DB` y el listado canónico comparten `SPDB_ES_OBJETO_INTERNO`. | M55A-14 PASS, [resultados](resultados.md#revalidación-tras-la-corrección-2026-12-27) |
+| H03 | No reproducido | Sin cambios. Sólo es posible si se conceden las tablas al usuario, lo que el README del cliente desaconseja. | M55A-24 PASS, [resultados](resultados.md#revalidación-tras-la-corrección-2026-12-27) |
+| H04 | **Corregido** | `ID_AUDITORIA_ORIGEN` es `INTEGER` mayor que cero. | M55A-27 PASS, [resultados](resultados.md#revalidación-tras-la-corrección-2026-12-27) |
+| H05 | No reproducido | Sin cambios; sigue sin alcanzar para los nombres de Firebird 4 o posterior. | M55A-29 PASS, [resultados](resultados.md#revalidación-tras-la-corrección-2026-12-27) |
+| H06 | **Corregido** | `BIUD_DB_HASHES_OBJETOS` admite sólo la transición de la última publicación del objeto. | M55A-30 PASS, [resultados](resultados.md#revalidación-tras-la-corrección-2026-12-27) |
+| H07, H09 | Corregidos antes | Regresión repetida: las instalaciones terminan con `isql -b`. | M55A-02 y M55A-03 PASS, [resultados](resultados.md#revalidación-tras-la-corrección-2026-12-27) |
+| H08 | **Riesgo abierto** | Sin diagnóstico de la causa. No se reprodujo. | `gfix` sin errores, [resultados](resultados.md#revalidación-tras-la-corrección-2026-12-27) |
+| H10 | **Corregido** | `client/grants.sql` concede tablas y excepciones a los procedimientos de bloqueo. | M55A-24 PASS, [resultados](resultados.md#revalidación-tras-la-corrección-2026-12-27) |
+| H11 | **Corregido** | Ambos dominios exigen el UUID en minúsculas 8-4-4-4-12. | M55A-27 PASS, [resultados](resultados.md#revalidación-tras-la-corrección-2026-12-27) |
+| H12 | **Corregido** | Instalación sin entorno, `SPDB_CONFIGURAR_ENTORNO` y CHECK de baseline. | M55A-27 PASS, [resultados](resultados.md#revalidación-tras-la-corrección-2026-12-27) |
+| H13 | **Corregido** | `MIG_REPOSITORIO` recreada con autorización. | M55A-29 PASS, [resultados](resultados.md#revalidación-tras-la-corrección-2026-12-27) |
+| H14 | **Corregido** (era alto) | Una transacción iniciada antes de confirmarse la publicación no la veía y podía agregar o borrar detalles, o cambiar la cabecera, del script publicado. También ocurría con READ COMMITTED si la publicación aún no se había confirmado. Ubicación: `BIUD_DB_SCRIPTS_MIG_OBJ` y `BIU_DB_SCRIPTS_MIGRACIONES`. Corrección: publicar y escribir detalles bloquean la fila del script (`WITH LOCK`). | `M55A-Concurrencia` 90/90, [resultados](resultados.md#corrección-de-h14-2026-12-27) |

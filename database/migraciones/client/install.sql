@@ -7,4 +7,5 @@ INPUT ../client/schema.sql;
 INPUT ../client/procedures.sql;
 INPUT ../client/triggers.sql;
 INPUT ../client/seed.sql;
+INPUT ../client/grants.sql;
 COMMIT;

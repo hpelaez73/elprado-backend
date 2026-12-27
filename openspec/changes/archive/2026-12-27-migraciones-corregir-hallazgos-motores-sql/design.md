@@ -2,7 +2,7 @@
 
 ## Contexto
 
-La motivación está en [proposal.md](proposal.md) y la reproducción de cada defecto en [hallazgos.md](../../../database/migraciones/tests/validacion-integral/hallazgos.md). Condicionan el diseño:
+La motivación está en [proposal.md](proposal.md) y la reproducción de cada defecto en [hallazgos.md](../../../../database/migraciones/tests/validacion-integral/hallazgos.md). Condicionan el diseño:
 
 - Los instaladores usan `CREATE` y son de una sola ejecución.
 - Ningún código productivo .NET usa estas tablas; sólo las consumen las suites SQL, los harness M55A y `MetadatosFirebirdTests`.
@@ -46,6 +46,10 @@ Alternativas descartadas: quitar el trigger, que deja el hash sin protección; y
 - `BI_DB_PUBLICACIONES_AUD` exige la misma transacción y estado `PENDIENTE`, además del control actual de UUID.
 - `BIUD_DB_SCRIPTS_MIG_OBJ` comprueba `OLD.COD_SCRIPT` y `NEW.COD_SCRIPT` por separado.
 
+- `BI_DB_PUBLICACIONES` y `BIUD_DB_SCRIPTS_MIG_OBJ` bloquean la fila del script con `WITH LOCK` antes de comprobar (H14). Sin ese bloqueo, una transacción que no ve la publicación, por ser anterior o por no estar confirmada, podía modificar el script publicado. La cabecera no necesita otro bloqueo, porque su UPDATE o DELETE ya compite por la misma fila.
+
+Consecuencia: las escrituras simultáneas de detalles de un mismo script se serializan. Según el aislamiento, quien llega segundo espera o recibe SQLSTATE 40001 y debe reintentar con una transacción nueva.
+
 Comprobar sólo el estado no alcanza: entre la confirmación central y la consolidación la publicación sigue `PENDIENTE`, y el contrato la considera oficial desde la confirmación.
 
 ### D3. Auditoría de origen entera (H04)
@@ -82,9 +86,13 @@ Un `grants.sql` del cliente concede a cada procedimiento de bloqueo sólo las ta
 
 Falta comprobar si `DDL_AUDITAR_DB` bloquea el DDL de un usuario que no es propietario, por no tener permiso de INSERT sobre la auditoría. Si ocurre, se conceden al trigger los permisos que necesita. Si Firebird no lo admite en triggers de base, se detiene la tarea y se revisa el diseño.
 
+**Resultado (tarea 3.7):** en Firebird 3.0.10 el DDL de un usuario no propietario se confirma y queda auditado con su nombre, sin conceder nada al trigger ni dar al usuario acceso a la auditoría. No se agregan concesiones.
+
 ### D8. Validación
 
 Los harness M55A se conservan como regresión. Se ajustan sólo donde cambia el contrato: orden publicación-hash, identificador entero y entorno configurado. No se debilita ninguna comprobación que hoy falla.
+
+M55A-28 confirma una única publicación de prueba y la reutiliza, porque una auditoría posterior sólo puede probarse contra una publicación visible desde otra transacción.
 
 ## Riesgos / compensaciones
 
@@ -102,3 +110,5 @@ Los harness M55A se conservan como regresión. Se ajustan sólo donde cambia el 
 3. Repetir la validación y emitir una nueva decisión.
 
 Para revertir se restauran los respaldos y el commit anterior. No hay datos productivos que migrar, según la suposición registrada en la propuesta.
+
+**Confirmación (tarea 1.1, 2026-12-27):** el solicitante confirmó que los motores sólo están instalados en bases de prueba; no se requiere script de actualización.

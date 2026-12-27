@@ -2,7 +2,7 @@
 
 ## Identidad de ejecución
 
-- Estado: Fase 0 y Rondas 1 a 4 ejecutadas; decisión final **NO-GO** en [informe-final.md](informe-final.md).
+- Estado: Fase 0 y Rondas 1 a 4 ejecutadas; decisión original **NO-GO** en [informe-final.md](informe-final.md). Tras corregir los motores se repitió la validación: véase la última sección.
 - Commit bajo prueba propuesto: `4c2b5bcbd67bfa2221ccdbf355b1c1a8b4cc83b7`.
 - Firebird, rutas, aliases, credenciales y bases efectivas: pendientes de verificación previa a Ronda 1.
 - Decisión final (2026-12-27): **NO-GO** por H06 (crítico) y H01, H02, H04 y H12 (altos).
@@ -114,3 +114,51 @@ Observación para el ejecutor .NET: en una carrera solapada el perdedor recibe S
 - Fixtures conservados: `MIG_REPOSITORIO_AUX.FDB`, `M55A-03-CLIENTE-AUX.FDB` y `M55A-03-RETRY-AUX.FDB`. No se eliminaron ni recrearon FDB existentes; la limpieza requiere autorización expresa.
 - Hallazgos: H01 y H06 no se reprodujeron en esta ronda; H07 y H08 mantienen su registro histórico; H09 quedó mitigado y cubierto por la repetición de M55A-03.
 - Decisión provisional: **NO DECIDIDO**. La Ronda 1 no habilita GO/NO-GO; se requiere autorización antes de Ronda 2.
+
+## Revalidación tras la corrección (2026-12-27)
+
+- Código: commit `c2412a6e1acfdb0f579303d2a3e5e2bab23bee71` más el change `migraciones-corregir-hallazgos-motores-sql`, sin commit. Firebird 3.0.10.
+- Recreación autorizada expresamente por el solicitante. Las cuatro FDB se renombraron a `MIG_*.pre-recreate-20261227-1500.FDB`, con SHA-256 idéntico antes y después, y se crearon bases nuevas (página 4096, ISO8859_1).
+- Verificación desde conexión nueva: entornos `DEV`, `PROD_A` y `PROD_B`; textos ISO8859_1 y UUID ASCII; 17 privilegios concedidos a procedimientos y ninguno de ejecución a `PUBLIC`.
+
+| Caso | Base | Resultado |
+|---|---|---|
+| M55A-01 | `MIG_REPOSITORIO` | PASS. 12 tablas, 7 triggers, 3 entornos tras repetir la semilla, sin JK3 ni staging. |
+| M55A-02 | Tres cliente | PASS. 12 tablas, 44 objetos internos y auditoría activa en cada una. |
+| M55A-03 | Auxiliar | PASS. Snapshot de negocio idéntico antes y después de instalar. |
+| M55A-04 | Auxiliar | PASS. La reinstalación se rechaza en el primer dominio; `AUTODDL` y `BAIL` se comportan como antes. |
+| M55A-05 | `MIG_DEV` | PASS. Ejecutado antes de configurar el entorno. |
+| M55A-06, 08 | Auxiliar | PASS. `suite.sql` completa. |
+| M55A-07, 09, 10, 11 | Auxiliar | PASS. `client-suite.sql` y `M55A-10-11-historial-hashes.sql`. |
+| M55A-12 | `MIG_DEV` | PASS. 24 combinaciones de evento y tipo. |
+| M55A-13, 14, 15 | `MIG_DEV` | PASS. Sin objetos de prueba al terminar. |
+| M55A-16 | Tres fixtures nuevas | PASS. Los 25 hashes documentados no cambiaron. |
+| M55A-17, 18 | `MIG_DEV` | PASS. |
+| M55A-19 a 26 | Tres cliente | PASS 8/8, dos corridas consecutivas. |
+| M55A-27 a 30 | Las cuatro | PASS 4/4, dos corridas consecutivas. |
+
+- Un DDL de un usuario que no es propietario se confirma y se audita sin conceder permisos al trigger.
+- `gfix -v -full -n` sin errores en las cuatro bases. H08 no se reprodujo, pero su causa sigue sin diagnosticar.
+- La suite `ElPrado.Migraciones.Api.Tests` dio 68/68 en una de tres corridas. En dos falló una sola prueba; en la que se identificó fue `AgentSignalRIntegrationTests.Real_https_hub_supports_authenticated_presence_ping_and_disconnect`, por tiempo de espera agotado. No usa los motores SQL y este change no modifica código .NET productivo.
+- Prueba adicional, en base auxiliar: una transacción SNAPSHOT abierta antes de confirmarse la publicación pudo agregar un detalle, borrar otro y cambiar la cabecera del script publicado. Se registró como H14 (alto).
+- Decisión en ese momento: se mantuvo el **NO-GO** por H14.
+
+## Corrección de H14 (2026-12-27)
+
+- Cambio: `BI_DB_PUBLICACIONES` y `BIUD_DB_SCRIPTS_MIG_OBJ` bloquean la fila del script. El motor cliente no cambió.
+- `MIG_REPOSITORIO` se recreó con autorización. La anterior se conserva como `MIG_REPOSITORIO.pre-recreate-20261227-h14.FDB`, con SHA-256 idéntico. Las bases cliente no se recrearon.
+
+| Prueba | Base | Resultado |
+|---|---|---|
+| `M55A-Concurrencia`, motor anterior | Auxiliar | 42 de 90 casos: reproduce H14. |
+| `M55A-Concurrencia`, motor corregido | Auxiliar | PASS 90/90, tres corridas. |
+| `M55A-Concurrencia`, cuatro variantes sin parte del bloqueo | Auxiliares | Todas fallan, como corresponde. |
+| M55A-01 | `MIG_REPOSITORIO` | PASS. 12 tablas, 7 triggers, 3 entornos tras repetir la semilla, sin JK3 ni staging. |
+| M55A-06, 08 | Auxiliar | PASS. `suite.sql` completa. |
+| M55A-27 a 30 | Las cuatro | PASS 4/4, dos corridas consecutivas. |
+| M55A-19 a 26 | Tres cliente | 7/8 en dos corridas. M55A-24 no pudo ejecutarse: exige acceso exclusivo a `MIG_DEV` y otra aplicación la tenía abierta. |
+| M55A-19 a 30 | Juego auxiliar nuevo | PASS 12/12, incluido M55A-24. |
+
+- M55A-24 ya había pasado sobre `MIG_DEV` con el mismo motor cliente en la revalidación anterior.
+- `gfix -v -full -n` sin errores en `MIG_REPOSITORIO`, `MIG_PROD_A` y `MIG_PROD_B`. En `MIG_DEV` no pudo repetirse por la misma conexión ajena.
+- Decisión: **GO**, aprobada por el solicitante el 2026-12-27, con H08 como riesgo abierto. Véase [informe-revalidacion.md](informe-revalidacion.md).

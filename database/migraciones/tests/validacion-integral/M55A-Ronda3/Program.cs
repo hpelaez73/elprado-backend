@@ -135,7 +135,7 @@ async Task M24()
 {
     const string user = "M55A24_TECNICO";
     const string insert = "INSERT INTO DB_HISTORIAL_BLOQUEOS (TIPO_EVENTO, MOTIVO) VALUES ('LIBERACION', 'M55A-24 directo')";
-    string[] procs = { "SPDB_ADQUIRIR_BLOQUEO_DEPLOY", "SPDB_LIBERAR_BLOQUEO_DEPLOY", "SPDB_RECUPERAR_BLOQUEO_DEPLOY" };
+    string[] procs = { "SPDB_ESTADO_BLOQUEO_DEPLOY", "SPDB_ADQUIRIR_BLOQUEO_DEPLOY", "SPDB_LIBERAR_BLOQUEO_DEPLOY", "SPDB_RECUPERAR_BLOQUEO_DEPLOY" };
     const string privileges = "SELECT COUNT(*) FROM RDB$USER_PRIVILEGES";
     long initial;
     // Propietario/SYSDBA: el trigger rige también para él; el INSERT directo se observa y revierte.
@@ -171,37 +171,39 @@ async Task M24()
     {
         string old = NewId(), next = NewId();
         await using var c = await OpenEmbedded(user);
-        return await Observe(async () => { await Acquire(c, old); await Recover(c, null, old, next); await Release(c, next); });
+        return await Observe(async () =>
+        {
+            await Acquire(c, old);
+            Require(await Text(c, "SELECT ID_OPERACION FROM SPDB_ESTADO_BLOQUEO_DEPLOY") == old, "la consulta no informa la operación vigente.");
+            await Recover(c, null, old, next);
+            await Release(c, next);
+        });
     }
 
     var grantExec = procs.Select(p => $"GRANT EXECUTE ON PROCEDURE {p} TO USER {user}").ToArray();
     var tables = new[] { "SELECT ON DB_CONFIGURACIONES", "SELECT, UPDATE ON DB_BLOQUEO_DEPLOY", "INSERT ON DB_HISTORIAL_BLOQUEOS",
         "USAGE ON EXCEPTION EX_MIG_BASELINE_PENDIENTE", "USAGE ON EXCEPTION EX_MIG_BLOQUEO_ACTIVO",
         "USAGE ON EXCEPTION EX_MIG_BLOQUEO_IDENTIDAD", "USAGE ON EXCEPTION EX_MIG_RECUPERACION_INVALIDA" };
-    var toProcs = procs.SelectMany(p => tables.Select(t => (t, "PROCEDURE " + p))).ToArray();
     var toUser = tables.Select(t => (t, "USER " + user)).ToArray();
     try
     {
         await Direct("ordinario sin concesiones", false);
         await using (var c = await OpenEmbedded(user))
         {
+            await Fails(() => Text(c, "SELECT ESTADO FROM SPDB_ESTADO_BLOQUEO_DEPLOY"), "no permission");
             await Fails(() => Acquire(c, NewId()), "no permission");
             await Fails(() => Release(c, NewId()), "no permission");
             await Fails(() => Recover(c, null, NewId(), NewId()), "no permission");
         }
         await Admin(grantExec);
-        Console.WriteLine("  técnico sólo EXECUTE: ciclo adquirir/recuperar/liberar = " + await Cycle());
+        // H10: alcanza con las concesiones a procedimientos que emite client/grants.sql.
+        var cycle = await Cycle();
+        Console.WriteLine("  técnico sólo EXECUTE: ciclo adquirir/consultar/recuperar/liberar = " + cycle);
         await ReleaseOwn();
+        Require(cycle == "PERMITIDO", "el usuario con sólo EXECUTE no puede operar el bloqueo.");
         await Direct("técnico sólo EXECUTE", false);
 
-        await Admin(toProcs.Select(g => $"GRANT {g.Item1} TO {g.Item2}").ToArray());
-        var viaProcedures = await Cycle();
-        Console.WriteLine("  técnico EXECUTE + tablas/excepciones concedidas a los procedimientos: ciclo = " + viaProcedures);
-        await ReleaseOwn();
-        Require(viaProcedures == "PERMITIDO", "el modelo por procedimiento no opera.");
-        await Direct("técnico EXECUTE + concesiones a procedimientos", false);
-        await Admin(toProcs.Select(g => $"REVOKE {g.Item1} FROM {g.Item2}").ToArray());
-
+        // Contraejemplo: conceder las tablas al usuario permite falsear el historial (H03).
         await Admin(toUser.Select(g => $"GRANT {g.Item1} TO {g.Item2}").ToArray());
         Console.WriteLine("  técnico EXECUTE + tablas/excepciones concedidas al usuario: ciclo = " + await Cycle());
         await ReleaseOwn();
@@ -210,7 +212,6 @@ async Task M24()
     finally
     {
         await Admin($"REVOKE ALL ON ALL FROM USER {user}");
-        await Admin(procs.Select(p => $"REVOKE ALL ON ALL FROM PROCEDURE {p}").ToArray());
     }
     await using var end = await Open("MIG_DEV");
     var final = await Count(end, privileges);

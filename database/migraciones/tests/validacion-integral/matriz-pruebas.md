@@ -38,3 +38,19 @@ Todos los casos usan commit fijado, Firebird 3/Dialect 3, salida sanitizada y ex
 | M55A-30 / contrato | Consolidación simulada ALTA/MODIFICACION/BAJA (H06). | Tres scripts publicados simulados para mismo objeto. | Evoluciona hash oficial vigente sin mutar contenido histórico. | 2026-12-27: **FAIL** (H06, crítico). El historial ALTA/MODIFICACION/BAJA se representa en ambas bases y el cliente evoluciona, pero el central rechaza actualizar y borrar el hash oficial vigente; queda en la primera versión. Rollback sin residuos. |
 
 Una simulación marcada en esta matriz valida sólo capacidad de representación; no certifica publicación, ejecución, reconciliación ni baseline funcional.
+
+## Revalidación tras la corrección (2026-12-27)
+
+La matriz anterior conserva los resultados que fundaron el NO-GO. Con los motores corregidos, los 30 casos dan **PASS**, y la escritura simultánea con la publicación (H14), que ninguno cubría, se prueba aparte con `M55A-Concurrencia`; el detalle está en [resultados.md](resultados.md#revalidación-tras-la-corrección-2026-12-27).
+
+| Caso | Antes | Ahora | Cambio del criterio o del harness |
+|---|---|---|---|
+| M55A-08 | FAIL | PASS | Agrega auditoría desde otra transacción y traslado de detalles en ambos sentidos. |
+| M55A-12 | PASS parcial | PASS | Exige `CREATE`, `ALTER` y `DROP` de los ocho tipos, contando sólo la corrida actual. |
+| M55A-14 | PASS con H02 | PASS | Exige que se auditen los objetos de negocio con prefijo del motor. |
+| M55A-24 | PASS con H10 | PASS | Usa las concesiones instaladas e incluye la consulta del bloqueo. |
+| M55A-27 | FAIL | PASS | El identificador de auditoría viaja como literal para que lo evalúe el servidor; agrega `0` y `-1`. |
+| M55A-28 | FAIL | PASS | Agrega auditoría desde otra transacción, `PENDIENTE` y `CONSOLIDADA`. |
+| M55A-29 | FAIL | PASS | Agrega la comparación de tipo del identificador de auditoría. |
+| M55A-30 | FAIL | PASS | Agrega la secuencia v1 → v2 → v1 y transiciones sin respaldo. El control que actualizaba el hash de un script no publicado ahora exige su rechazo, porque cambió el contrato. |
+| Resto | PASS | PASS | Sin cambios de criterio. |

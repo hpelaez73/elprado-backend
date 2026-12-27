@@ -1,5 +1,7 @@
 # Informe final de validación integral SQL (M55A)
 
+> Registro histórico. Los defectos se corrigieron después; la decisión vigente está en [informe-revalidacion.md](informe-revalidacion.md).
+
 **Decisión: NO-GO.** Los motores SQL central y cliente no están en condiciones de habilitar la publicación y ejecución de migraciones desde .NET.
 
 Fecha: 2026-12-27.

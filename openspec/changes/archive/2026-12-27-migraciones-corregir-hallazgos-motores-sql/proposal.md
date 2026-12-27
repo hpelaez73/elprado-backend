@@ -2,7 +2,7 @@
 
 ## Motivo
 
-La validación integral M55A terminó en **NO-GO** ([informe final](../../../database/migraciones/tests/validacion-integral/informe-final.md)). El defecto crítico, H06, impide publicar cualquier modificación o baja de un objeto ya publicado. Hay además defectos altos de inmutabilidad, auditoría e identidad que deben resolverse antes de construir la publicación y el ejecutor .NET.
+La validación integral M55A terminó en **NO-GO** ([informe final](../../../../database/migraciones/tests/validacion-integral/informe-final.md)). El defecto crítico, H06, impide publicar cualquier modificación o baja de un objeto ya publicado. Hay además defectos altos de inmutabilidad, auditoría e identidad que deben resolverse antes de construir la publicación y el ejecutor .NET.
 
 ## Cambios
 
