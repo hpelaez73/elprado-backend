@@ -48,3 +48,7 @@ BEGIN
 END^
 
 SET TERM ;^
+
+INSERT INTO HIST_SCRIPTS_DB (NOMBRE_ARCHIVO)
+VALUES ('20260926_crear_get_comprobantes_propuesta_v2.sql');
+COMMIT;

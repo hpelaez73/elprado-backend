@@ -36,3 +36,7 @@ BEGIN
 END^
 
 SET TERM ;^
+
+INSERT INTO HIST_SCRIPTS_DB (NOMBRE_ARCHIVO)
+VALUES ('20261024_add_recent_debtor_parcel_stat.sql');
+COMMIT;

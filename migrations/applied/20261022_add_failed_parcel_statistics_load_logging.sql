@@ -45,3 +45,7 @@ BEGIN
 END^
 
 SET TERM ;^
+
+INSERT INTO HIST_SCRIPTS_DB (NOMBRE_ARCHIVO)
+VALUES ('20261022_add_failed_parcel_statistics_load_logging.sql');
+COMMIT;
