@@ -47,7 +47,7 @@ En la sección `[Service]` de cada unit file agrega:
 EnvironmentFile=/etc/elprado/firebird.env
 ```
 
-Los unit files versionados de Workers, McpApi y Afip.WebApi ya apuntan a esa ruta.
+Los unit files versionados de Workers, McpApi y Afip.WebApi ya apuntan a esa ruta. Esos servicios reciben la identidad Firebird administrativa compartida definida en [ADR-0001](docs/adr/0001-identidad-firebird-administrativa-compartida.md). El contenedor de WebApi debe recibir las mismas variables desde la configuración de ejecución del contenedor; no se incluyen en la imagen.
 
 Luego recarga systemd y reinicia el servicio:
 
@@ -56,7 +56,7 @@ sudo systemctl daemon-reload
 sudo systemctl restart <nombre-del-servicio>
 ```
 
-Usa usuarios Firebird distintos por servicio cuando estén provisionados. No pongas credenciales en comandos, unit files versionados, `appsettings`, logs ni documentación compartida.
+No pongas credenciales en comandos, unit files versionados, `appsettings`, logs ni documentación compartida. La rotación de las credenciales previamente versionadas sigue pendiente y debe coordinarse con los consumidores Delphi y todos los servicios antes de revocar la credencial anterior.
 
 También se puede ejecutar desde el directorio del proyecto:
 
@@ -64,3 +64,14 @@ También se puede ejecutar desde el directorio del proyecto:
 cd .\ElPrado.WebApi
 dotnet run --launch-profile http
 ```
+
+## Disponibilidad y version
+
+Las tres APIs exponen `GET /health` sin autenticacion: `ElPrado.WebApi`,
+`ElPrado.McpApi` y `Afip.WebApi`. El endpoint devuelve el estado del proceso,
+el nombre del servicio y la version informativa del ensamblado. No consulta
+Firebird.
+
+En el despliegue de GitLab, configure la variable no secreta `APP_VERSION` con
+una version semantica (por ejemplo, `1.2.3`). La publicacion agrega el SHA corto
+del commit a la version informativa que devuelve el endpoint.

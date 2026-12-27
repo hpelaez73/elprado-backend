@@ -62,6 +62,6 @@ Antes de realizar un cambio arquitectónico, revisar los ADR relacionados. Si un
 
 | ADR | Decisión | Ámbito | Estado |
 |---|---|---|---|
-| — | — | — | — |
+| [0001](0001-identidad-firebird-administrativa-compartida.md) | Usar una identidad Firebird administrativa compartida | APIs web, Workers y aplicaciones Delphi | Aceptado |
 
 Para crear un ADR usar `0000-template.md`.

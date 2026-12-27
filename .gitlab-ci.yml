@@ -18,6 +18,8 @@ before_script:
 deploy_master:
   stage: deploy
   script:
+    - test -n "$APP_VERSION" || { echo "APP_VERSION must be set to a semantic version in GitLab CI/CD variables" >&2; exit 1; }
+    - printf '%s\n' "$APP_VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' || { echo "APP_VERSION must use MAJOR.MINOR.PATCH with an optional prerelease suffix" >&2; exit 1; }
     - ssh root@210.1.1.91 'systemctl stop sicoWeb.service || true'
     - ssh root@210.1.1.91 'systemctl stop elprado-workers.service || true'
     - ssh root@210.1.1.91 'systemctl stop apiwsfe.service || true'
@@ -27,10 +29,10 @@ deploy_master:
     # Copiar todos los proyectos necesarios
     - scp -r ElPrado.Core/ ElPrado.Data/ ElPrado.DataFactory/ ElPrado.Dto/ ElPrado.Reports/ ElPrado.Services/ ElPrado.WebApi/ ElPrado.McpApi/ ElPrado.Workers/ Afip.Data/ Afip.Services/ Afip.WebApi/ ElPradoWeb.sln root@210.1.1.91:/repo
     # Publicar cada proyecto a su propia carpeta
-    - ssh root@210.1.1.91 'cd /repo && dotnet publish ElPrado.WebApi/ElPrado.WebApi.csproj -c release -o /app/webapi'
+    - ssh root@210.1.1.91 "cd /repo && dotnet publish ElPrado.WebApi/ElPrado.WebApi.csproj -c release -o /app/webapi -p:Version=$APP_VERSION -p:InformationalVersion=$APP_VERSION+$CI_COMMIT_SHORT_SHA -p:IncludeSourceRevisionInInformationalVersion=false"
     - ssh root@210.1.1.91 'cd /repo && dotnet publish ElPrado.Workers/ElPrado.Workers.csproj -c release -o /app/workers'
-    - ssh root@210.1.1.91 'cd /repo && dotnet publish Afip.WebApi/Afip.WebApi.csproj -c release -o /app/apiwsfe'
-    - ssh root@210.1.1.91 'cd /repo && dotnet publish ElPrado.McpApi/ElPrado.McpApi.csproj -c release -o /app/mcpapi'
+    - ssh root@210.1.1.91 "cd /repo && dotnet publish Afip.WebApi/Afip.WebApi.csproj -c release -o /app/apiwsfe -p:Version=$APP_VERSION -p:InformationalVersion=$APP_VERSION+$CI_COMMIT_SHORT_SHA -p:IncludeSourceRevisionInInformationalVersion=false"
+    - ssh root@210.1.1.91 "cd /repo && dotnet publish ElPrado.McpApi/ElPrado.McpApi.csproj -c release -o /app/mcpapi -p:Version=$APP_VERSION -p:InformationalVersion=$APP_VERSION+$CI_COMMIT_SHORT_SHA -p:IncludeSourceRevisionInInformationalVersion=false"
     # Iniciar servicios
     - ssh root@210.1.1.91 'systemctl start sicoWeb.service'
     - ssh root@210.1.1.91 'systemctl start elprado-workers.service'

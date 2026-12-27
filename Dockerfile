@@ -16,4 +16,4 @@ WORKDIR /app
 EXPOSE 80
 
 COPY --from=build /app .
-ENTRYPOINT ["dotnet", "ElPrado.WebApi.dll", "--environment=Staging"]
+ENTRYPOINT ["dotnet", "ElPrado.WebApi.dll"]

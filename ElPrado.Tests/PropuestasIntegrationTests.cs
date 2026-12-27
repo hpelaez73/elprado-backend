@@ -16,6 +16,21 @@ public sealed class PropuestasIntegrationTests : IClassFixture<WebApplicationFac
 
     public PropuestasIntegrationTests(WebApplicationFactory<Program> factory) => _factory = factory;
 
+    [Fact]
+    public async Task Health_EsPublicoYDevuelveVersionDelServicio()
+    {
+        using HttpClient client = _factory.CreateClient();
+        HttpResponseMessage response = await client.GetAsync("/health");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using JsonDocument body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.True(body.RootElement.GetProperty("succeeded").GetBoolean());
+        JsonElement data = body.RootElement.GetProperty("data");
+        Assert.Equal("ElPrado.McpApi", data.GetProperty("service").GetString());
+        Assert.Equal("available", data.GetProperty("status").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(data.GetProperty("version").GetString()));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("/titulares")]

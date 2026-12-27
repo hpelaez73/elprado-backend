@@ -45,6 +45,12 @@ public class EstadisticasInhumacionesControllerTests
     [Fact]
     public void Controlador_HeredaAutorizacionDeControladorBase()
     {
-        Assert.NotNull(typeof(EstadisticasInhumacionesController).GetCustomAttributes(typeof(AuthorizeAttribute), inherit: true).SingleOrDefault());
+        AuthorizeAttribute[] atributos = typeof(EstadisticasInhumacionesController)
+            .GetCustomAttributes(typeof(AuthorizeAttribute), inherit: true)
+            .Cast<AuthorizeAttribute>()
+            .ToArray();
+
+        Assert.NotEmpty(atributos);
+        Assert.Contains(atributos, atributo => atributo.Policy == "UsuarioInterno");
     }
 }

@@ -18,7 +18,23 @@ namespace ElPrado.Data
             SqlMapper.AddTypeHandler(new SqlDateOnlyTypeHandler());
             SqlMapper.AddTypeHandler(new SqlTimeOnlyTypeHandler());
 
-            _connection = new FbConnection(configuration.GetConnectionString("DefaultConnection"));
+            string configuredConnectionString = configuration.GetConnectionString("DefaultConnection")
+                ?? throw new InvalidOperationException("Falta configurar ConnectionStrings:DefaultConnection.");
+            string firebirdUser = Environment.GetEnvironmentVariable("FIREBIRD_USER")
+                ?? throw new InvalidOperationException("Falta configurar la variable de entorno FIREBIRD_USER.");
+            string firebirdPassword = Environment.GetEnvironmentVariable("FIREBIRD_PASSWORD")
+                ?? throw new InvalidOperationException("Falta configurar la variable de entorno FIREBIRD_PASSWORD.");
+
+            if (string.IsNullOrWhiteSpace(firebirdUser) || string.IsNullOrWhiteSpace(firebirdPassword))
+                throw new InvalidOperationException("FIREBIRD_USER y FIREBIRD_PASSWORD deben tener valores no vacíos.");
+
+            FbConnectionStringBuilder connectionStringBuilder = new(configuredConnectionString)
+            {
+                UserID = firebirdUser,
+                Password = firebirdPassword
+            };
+
+            _connection = new FbConnection(connectionStringBuilder.ToString());
             _connection.Open();
 
             _transaction = _connection.BeginTransaction();

@@ -3,6 +3,8 @@ using Afip.Data.Factories;
 using Afip.Data.Interfaces;
 using Afip.Data.Models;
 using Afip.Services;
+using Microsoft.AspNetCore.Authorization;
+using System.Reflection;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -12,6 +14,18 @@ builder.Services.AddSingleton<IAfipRepository, AfipRepository>();
 builder.Services.AddTransient<Wsfe>();
 
 var app = builder.Build();
+
+app.MapGet("/health", () => Results.Ok(new ApiResponse<object>
+{
+    Data = new
+    {
+        Service = "Afip.WebApi",
+        Status = "available",
+        Version = Assembly.GetEntryAssembly()?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+            ?? Assembly.GetEntryAssembly()?.GetName().Version?.ToString()
+            ?? "unknown"
+    }
+})).AllowAnonymous();
 
 app.MapGet("/api/wsfe/estado-servicio", (Wsfe wsfe) =>
 {

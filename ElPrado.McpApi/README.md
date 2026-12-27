@@ -106,4 +106,7 @@ archivos versionados, comandos de despliegue o registros.
 
 ## Disponibilidad
 
-`GET /health` informa que el proceso está disponible y no consulta Firebird.
+`GET /health` es publico e informa el nombre del servicio, el estado del
+proceso y la version informativa del ensamblado. No consulta Firebird. En el
+despliegue de GitLab, `APP_VERSION` aporta la version semantica y el pipeline
+agrega el SHA corto del commit.

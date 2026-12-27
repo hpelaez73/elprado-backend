@@ -9,9 +9,11 @@ using ElPrado.McpApi.Middlewares;
 using ElPrado.Services;
 using ElPrado.Services.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using Serilog;
+using System.Reflection;
 using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -118,7 +120,13 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapGet("/health", () => Results.Ok(ApiResponse<HealthStatus>.Success(
-    new HealthStatus("ElPrado.McpApi", "available"))));
+    new HealthStatus(
+        "ElPrado.McpApi",
+        "available",
+        Assembly.GetEntryAssembly()?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+            ?? Assembly.GetEntryAssembly()?.GetName().Version?.ToString()
+            ?? "unknown"))))
+    .AllowAnonymous();
 
 app.MapLogin();
 app.MapBusinessOperations();

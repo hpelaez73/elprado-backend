@@ -20,6 +20,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using Serilog;
+using System.Reflection;
 using System.Text;
 using System.Text.Json.Serialization;
 
@@ -229,6 +230,18 @@ app.UseCors(policyName);
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+app.MapGet("/health", () => Results.Ok(new ElPrado.Dto.Dtos.ApiResponse<object>
+{
+    Data = new
+    {
+        Service = "ElPrado.WebApi",
+        Status = "available",
+        Version = Assembly.GetEntryAssembly()?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+            ?? Assembly.GetEntryAssembly()?.GetName().Version?.ToString()
+            ?? "unknown"
+    }
+})).AllowAnonymous();
 
 app.MapControllers();
 

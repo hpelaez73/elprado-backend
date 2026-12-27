@@ -1,6 +1,6 @@
 # Remediación de hallazgos críticos de seguridad
 
-**Estado:** En progreso
+**Estado:** Completado
 **Fecha:** 2026-12-23
 **Autor:** Codex
 **Aprobación:** Versión inicial aprobada explícitamente el 2026-12-23. Ajuste de alcance aprobado por el solicitante el 2026-12-26 al indicar que avancemos con las tareas pendientes tras confirmar que no dispone de Staging.
@@ -37,11 +37,12 @@ El objetivo es cerrar esos vectores sin alterar la separación existente entre W
 | RF-07 | El registro de cliente rechaza una cuenta ya registrada sin modificar su email ni su clave; la recuperación se realiza exclusivamente por el flujo de email existente. |
 | RF-08 | Las búsquedas de usuarios usan parámetros Dapper. La migración de contraseñas internas a BCrypt queda fuera de esta spec y se definirá en una especificación posterior compatible con los consumidores Delphi. |
 | RF-09 | Los valores de filtros, rangos y listas de `FuncionesListados` se entregan como parámetros Dapper; los nombres de campo, operadores y ordenamientos continúan restringidos a las listas blancas de configuración. |
-| RF-10 | Las aplicaciones dejan de usar `SYSDBA` y secretos versionados. En Desarrollo se verifica la configuración sin secretos y el uso de cuentas Firebird de mínimo privilegio cuando el entorno disponible lo permita; los cambios operativos en Producción requieren una ventana y autorización explícitas. No se exige Staging. |
+| RF-10 | Las aplicaciones no almacenan credenciales Firebird en archivos versionados y las reciben desde configuración externa. Por decisión aceptada, las aplicaciones de El Prado y Delphi comparten una única identidad Firebird con privilegios administrativos; esta spec no exige mínimo privilegio ni identidades separadas. El riesgo de que una credencial comprometida habilite cambios administrativos en la base se registra explícitamente. Los cambios operativos en Producción requieren una ventana y autorización explícitas. No se exige Staging. |
 
 ## Restricciones y decisiones
 
 - Los secretos se suministran fuera del repositorio mediante variables de entorno, systemd credentials o `EnvironmentFile` con permisos restrictivos. No se escriben valores reales en código, documentación, pruebas ni scripts versionados.
+- La decisión de usar una única identidad Firebird administrativa compartida por aplicaciones web y Delphi está registrada en [ADR-0001](../../docs/adr/0001-identidad-firebird-administrativa-compartida.md). Es una aceptación explícita de riesgo operativo; no debe describirse como mínimo privilegio. La cuenta concreta y su mecanismo de provisión se administran fuera del repositorio.
 - WebApi y McpApi tendrán claves de al menos 256 bits, `Issuer` y `Audience` propios. La validación JWT exige firma, emisor, audiencia y vencimiento. Rotar claves invalida los tokens anteriores.
 - `Cliente` conserva exclusivamente las rutas de autogestión acordadas. Las rutas internas y los listados genéricos se protegen por política, y la autorización de propiedad se aplica también en servicios/repositorios para impedir bypass desde rutas futuras.
 - La parametrización de listados deberá conservar los contratos de respuesta y la paginación vigente. Los fragmentos estructurales de SQL solo pueden provenir de la configuración interna validada.
@@ -80,7 +81,7 @@ El objetivo es cerrar esos vectores sin alterar la separación existente entre W
 | T-04 | RF-07 | Registrar un cliente existente no cambia email, clave ni hash; la cuenta no registrada conserva el comportamiento de alta previsto. |
 | T-05 | RF-08 | Alias, contraseña e ID con payloads de inyección no alteran la consulta ni el contrato vigente de autenticación interna. |
 | T-06 | RF-09 | Valores maliciosos en valor, hasta y lista no se interpolan; filtros válidos mantienen total, orden y paginación esperados. |
-| T-07 | RF-10 | La configuración versionada no contiene secretos y los despliegues previstos admiten secretos externos. En Desarrollo, cada servicio usa una cuenta Firebird de mínimo privilegio si la infraestructura permite verificarlo. Si no es verificable, se registra BLOCKED con evidencia y el riesgo operativo queda explícito; no se usa Producción como sustituto de Staging. |
+| T-07 | RF-10 | La configuración versionada no contiene credenciales Firebird y los despliegues previstos admiten secretos externos. En Desarrollo se verifica que los servicios reciban la identidad Firebird administrativa compartida desde configuración externa, sin imprimir sus valores. La aceptación de esta identidad compartida y su riesgo quedan registrados en ADR-0001; no se exige crear cuentas separadas ni grants de mínimo privilegio. No se usa Producción como sustituto de Staging. |
 
 ## Preguntas abiertas
 
@@ -92,3 +93,5 @@ Ninguna bloqueante para iniciar la implementación. El preflight técnico y la a
 - 2026-12-23 — Aprobación humana explícita e inicio de la ejecución.
 - 2026-12-25 — El solicitante retira BCrypt y toda modificación de esquema de `USUARIOS` de esta spec para resolverlos en una especificación posterior compatible con Delphi. Se conserva únicamente la parametrización de búsquedas de usuarios.
 - 2026-12-26 — A pedido del solicitante, se retira Staging como prerrequisito: el equipo trabaja únicamente con Desarrollo y Producción. La validación se limita a Desarrollo; Producción requiere autorización y ventana operativa explícitas. Ajuste aprobado al instruir continuar con las tareas pendientes.
+- 2026-12-27 — El solicitante decide usar una única identidad Firebird con privilegios administrativos en aplicaciones web y Delphi. Se retira de RF-10/T-07 el requisito de mínimo privilegio y segregación por servicio; el riesgo residual queda registrado en ADR-0001.
+- 2026-12-27 — Cierre SDD: tareas y criterios de la spec completados con validación en Desarrollo. La rotación de credenciales históricas en Producción y cualquier cambio operativo productivo permanecen fuera del cierre, pendientes de ventana y autorización.
