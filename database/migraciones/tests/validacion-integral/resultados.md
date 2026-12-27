@@ -2,10 +2,10 @@
 
 ## Identidad de ejecución
 
-- Estado: Fase 0, Ronda 1 y Ronda 2 completadas; Ronda 3 iniciada y bloqueada por precondición de baseline; Ronda 4 pendiente de autorización.
+- Estado: Fase 0 y Rondas 1 a 4 ejecutadas; decisión final **NO-GO** en [informe-final.md](informe-final.md).
 - Commit bajo prueba propuesto: `4c2b5bcbd67bfa2221ccdbf355b1c1a8b4cc83b7`.
 - Firebird, rutas, aliases, credenciales y bases efectivas: pendientes de verificación previa a Ronda 1.
-- Decisión provisional: **NO DECIDIDO**. No corresponde GO ni NO-GO definitivo.
+- Decisión final (2026-12-27): **NO-GO** por H06 (crítico) y H01, H02, H04 y H12 (altos).
 
 ## Preflight de Ronda 1
 
@@ -22,10 +22,10 @@
 
 | Ronda | PASS | FAIL | BLOCKED | NOT RUN | PASS PREVIO |
 |---|---:|---:|---:|---:|---:|
-| 1 | 11 | 0 | 0 | 0 | 0 |
+| 1 | 10 | 1 (M55A-08, revisado) | 0 | 0 | 0 |
 | 2 | 7 | 0 | 0 | 0 | 0 |
-| 3 | 0 | 0 | 0 | 8 | 0 |
-| 4 | 0 | 0 | 0 | 4 | 0 |
+| 3 | 8 | 0 | 0 | 0 | 0 |
+| 4 | 0 | 4 | 0 | 0 | 0 |
 
 Las referencias históricas sólo se registran en `evidencia-previa.md`; ninguna reemplaza la ejecución autorizada de una ronda.
 
@@ -38,7 +38,7 @@ Las referencias históricas sólo se registran en `evidencia-previa.md`; ninguna
 - M55A-05: **PASS**. La configuración inicial fue `PENDIENTE`; el intento de adquirir con el UUID de prueba fue rechazado. Desde una conexión independiente, el bloqueo seguía `LIBRE`, sin propietario, y no existía historial para esa operación.
 - M55A-06: **PASS**. `integridad.sql` se ejecutó con `SET BAIL ON` sobre `MIG_REPOSITORIO_AUX.FDB`; verificó los rechazos negativos de PK, FK, CHECK y UNIQUE y la conservación de estados válidos. Una conexión independiente confirmó exactamente 3 entornos y la publicación de prueba válida.
 - M55A-07: **PASS**. `client-suite.sql` verificó los negativos de FK, UNIQUE y CHECK y sus aserciones completaron con `SET BAIL ON`. Desde una conexión nueva, la baseline quedó `INICIALIZADA`, el bloqueo `LIBRE` y las dos migraciones de prueba fueron las esperadas.
-- M55A-08: **PASS**. La sección de inmutabilidad de `integridad.sql` consolidó una publicación y rechazó insertar auditorías incompatibles o posteriores, reasignarlas y agregar detalles al contenido oficial. H01 no se reprodujo.
+- M55A-08: **revisado a FAIL el 2026-12-27**: M55A-28 reprodujo H01 en dos variantes que esta ejecución no había probado. Registro original: PASS. La sección de inmutabilidad de `integridad.sql` consolidó una publicación y rechazó insertar auditorías incompatibles o posteriores, reasignarlas y agregar detalles al contenido oficial. H01 no se reprodujo.
 - M55A-09: **PASS**. La segunda semilla central no duplicó entornos; las restricciones cliente rechazaron UUID, script oficial y asociación de auditoría repetidos conforme a la política documentada.
 - M55A-10: **PASS**. El fixture de historial registró ALTA, MODIFICACION y BAJA para el mismo objeto y una omisión; la conexión independiente confirmó una fila por cambio y una omisión asociada.
 - M55A-11: **PASS**. `HASH_LOCAL`, `HASH_ACTUAL` y `HASH_OFICIAL` permanecieron independientes al cambiar el actual; la ausencia exigió actual nulo y rechazó la combinación inválida. H06 no se reprodujo en esta prueba inicial.
@@ -59,15 +59,56 @@ Las referencias históricas sólo se registran en `evidencia-previa.md`; ninguna
 - H02 permanece confirmado: los prefijos que omite el trigger de auditoría no coinciden con la clasificación CM1; M55A-18 confirmó que el inventario sí emite diagnóstico explícito para el caso ambiguo `INTEG_`.
 - Decisión provisional: **NO DECIDIDO**. La Ronda 3 requiere autorización explícita antes de sus pruebas de concurrencia, bloqueos y atomicidad.
 
-## Intento de Ronda 3
+## Intento de Ronda 3 (2026-12-23, superado por la ejecución del 2026-12-27)
 
 - Preflight: **PASS**. El 2026-12-23 se verificaron mediante `isql` Firebird, Dialect 3, charset y usuario efectivo, con salida sanitizada, sobre `MIG_REPOSITORIO`, `MIG_DEV`, `MIG_PROD_A` y `MIG_PROD_B`.
 - M55A-19: **BLOCKED**. Antes de iniciar los dos procesos concurrentes, la comprobación independiente encontró `ESTADO_BASELINE = PENDIENTE` y `VERSION_BASELINE` nula en las tres bases cliente autorizadas. `SPDB_ADQUIRIR_BLOQUEO_DEPLOY` exige `INICIALIZADA`; no se alteró ninguna base ni se simuló la inicialización funcional fuera de alcance.
 - Decisión provisional: **NO DECIDIDO**. Las pruebas M55A-19 a M55A-26 quedan detenidas hasta disponer de un baseline inicializado autorizado o de una instrucción explícita para preparar un fixture reversible que valide sólo la capacidad.
 
+## Ronda 3
+
+- Fecha: 2026-12-27. Commit: `3ecfdcddef56f19fe127a609270076557207d6b3`, más el harness `M55A-Ronda3/Program.cs` reescrito en el working tree. Los motores no se modificaron.
+- Precondición: las tres bases cliente ya estaban `INICIALIZADA` desde el 2026-12-23 20:58, después del bloqueo registrado. Es compatible con `M55A-19-preparar-baseline.sql`, aunque no consta su salida. `VERSION_BASELINE` sigue nula: es una simulación para probar capacidad y no certifica el flujo de baseline.
+- Procedimientos de bloqueo y trigger de inmutabilidad instalados: idénticos en las tres bases y concordantes con `client/procedures.sql` y `client/schema.sql`.
+- El harness anterior se reemplazó porque no cubría la matriz: M22 esperaba el rechazo de una recuperación válida, M20 cerraba la conexión normalmente, M19/M23 no demostraban solapamiento, M25 omitía historial de migración y hashes, y faltaba M24.
+- Ejecución: una primera corrida dio 7 PASS y FAIL en M55A-24, porque a la prueba le faltaba conceder `USAGE` sobre las excepciones. Corregido el harness, dos corridas completas consecutivas dieron 8/8 PASS.
+- M55A-19: **PASS**. Un propietario y un evento en cada uno de los tres modos transaccionales, con solapamiento demostrado.
+- M55A-20: **PASS**. El bloqueo confirmado sobrevivió a la terminación abrupta del proceso; el no confirmado desapareció.
+- M55A-21: **PASS**. Liberación ajena, nula o repetida rechazada sin cambios.
+- M55A-22: **PASS**. Todos los requisitos de recuperación exigidos; evento durable sólo al confirmar.
+- M55A-23: **PASS**. Exactamente una recuperación confirmada en cada modo.
+- M55A-24: **PASS CON H10 CONFIRMADO**. H03 no se reprodujo con la instalación por defecto. Los principales se probaron con conexiones embebidas, que fijan `CURRENT_USER` sin autenticación de servidor: validan privilegios SQL, no el inicio de sesión.
+- M55A-25: **PASS**. Rollback sin efectos parciales, con control positivo confirmado.
+- M55A-26: **PASS**. Bloqueos simultáneos con el mismo UUID, sin interferencia entre bases.
+
+Observación para el ejecutor .NET: en una carrera solapada el perdedor recibe SQLSTATE 40001 (conflicto de actualización), no `EX_MIG_BLOQUEO_ACTIVO` ni `EX_MIG_BLOQUEO_IDENTIDAD`. Debe tratar ambos como conflicto de bloqueo.
+
+## Cierre provisional de Ronda 3
+
+- Casos M55A-19 a M55A-26: **8 PASS, 0 FAIL, 0 BLOCKED**.
+- Estado final desde conexión independiente: tres bloqueos `LIBRE`, sin tablas, auditorías, migraciones, hashes ni privilegios de prueba; `gfix -v -full -n` sin errores en `MIG_DEV`. Los eventos de historial de las corridas permanecen por ser inmutables: 90 en `MIG_DEV` y 6 en cada `MIG_PROD_*`.
+- Decisión provisional: **NO DECIDIDO**. La Ronda 4 requiere autorización explícita. H02 y H10 deben resolverse o aceptarse antes de un GO.
+
+## Ronda 4
+
+- Fecha: 2026-12-27. Commit: `3ecfdcddef56f19fe127a609270076557207d6b3`, más el harness nuevo `M55A-Ronda4/Program.cs` en el working tree. Los motores no se modificaron.
+- Alcance: simulación de capacidad con transacciones simultáneas en `MIG_REPOSITORIO` y `MIG_DEV`, siempre terminadas en rollback; `MIG_PROD_A` y `MIG_PROD_B` sólo se leyeron. No certifica publicación ni ejecución.
+- Ejecución: la primera corrida incluyó dos incumplimientos falsos en el historial de M55A-30, causados por el relleno de `CHAR(64)` en la comparación. Corregido el harness, dos corridas completas consecutivas dieron resultados idénticos.
+- M55A-27: **FAIL**. La correspondencia de operación y script funciona; H04, H11 y H12 confirmados.
+- M55A-28: **FAIL**. La selección exacta y la conservación de auditorías posteriores funcionan; H01 confirmado en dos variantes.
+- M55A-29: **FAIL**. Hashes y tipos técnicos compatibles y sin truncamientos; H05 no reproducido; H13 confirmado.
+- M55A-30: **FAIL**. El historial se representa en ambas bases, pero H06 queda confirmado: el hash oficial central no puede evolucionar ni darse de baja.
+
+## Cierre provisional de Ronda 4
+
+- Casos M55A-27 a M55A-30: **0 PASS, 4 FAIL, 0 BLOCKED**.
+- Estado final: recuentos idénticos antes y después desde conexiones nuevas; `gfix -v -full -n` sin errores en las cuatro bases.
+- Evaluación provisional: **criterio de NO-GO cumplido**. H06 impide publicar cualquier cambio posterior al alta de un objeto. También siguen abiertos H02 (alto) y H10 (medio, o alto según el principal del ejecutor).
+- Se requiere autorización para el informe final (6.1 y 6.2) y para corregir los motores, que está fuera del alcance de este change.
+
 ## Cierre provisional de Ronda 1
 
-- Casos M55A-01 a M55A-11: **11 PASS, 0 FAIL, 0 BLOCKED**.
+- Casos M55A-01 a M55A-11: **11 PASS, 0 FAIL, 0 BLOCKED** al cierre original; M55A-08 se revisó a FAIL el 2026-12-27.
 - Commit validado: `4c2b5bcbd67bfa2221ccdbf355b1c1a8b4cc83b7` más la corrección autorizada de H09 en `database/migraciones/client/procedures.sql`.
 - Evidencia sanitizada: resultados de `isql` y hashes de snapshots conservados fuera del repositorio en directorios temporales de M55A-03 y M55A-04; no contienen credenciales.
 - Fixtures conservados: `MIG_REPOSITORIO_AUX.FDB`, `M55A-03-CLIENTE-AUX.FDB` y `M55A-03-RETRY-AUX.FDB`. No se eliminaron ni recrearon FDB existentes; la limpieza requiere autorización expresa.

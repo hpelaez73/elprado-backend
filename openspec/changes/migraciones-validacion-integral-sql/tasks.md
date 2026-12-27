@@ -36,28 +36,28 @@
 
 ## 4. Ronda 3 — Concurrencia, bloqueos y atomicidad
 
-- [ ] 4.1 M55A-19: ejecutar adquisición concurrente con barrera; verificar solapamiento, un propietario y un evento.
-- [ ] 4.2 M55A-20: comprobar persistencia ante desconexión; verificar reconexión y estado durable.
-- [ ] 4.3 M55A-21: comprobar liberación con identidad incorrecta; verificar rechazo y ausencia de cambios.
-- [ ] 4.4 M55A-22: ejecutar recuperación controlada y rollback; verificar requisitos y evento durable sólo al confirmar.
-- [ ] 4.5 M55A-23: ejecutar recuperaciones concurrentes con barrera; verificar exactamente un resultado confirmado.
-- [ ] 4.6 M55A-24: validar historia durable/inmutable y H03; verificar privilegios por principal.
-- [ ] 4.7 M55A-25: validar atomicidad DDL/historial/hashes; verificar estado desde conexión nueva.
-- [ ] 4.8 M55A-26: validar independencia entre bases; verificar bloqueos simultáneos sin interferencia.
-- [ ] 4.9 Actualizar resultados/hallazgos y evaluación provisional de Ronda 3; detenerse para autorización.
+- [x] 4.1 M55A-19: ejecutar adquisición concurrente con barrera; verificar solapamiento, un propietario y un evento.
+- [x] 4.2 M55A-20: comprobar persistencia ante desconexión; verificar reconexión y estado durable.
+- [x] 4.3 M55A-21: comprobar liberación con identidad incorrecta; verificar rechazo y ausencia de cambios.
+- [x] 4.4 M55A-22: ejecutar recuperación controlada y rollback; verificar requisitos y evento durable sólo al confirmar.
+- [x] 4.5 M55A-23: ejecutar recuperaciones concurrentes con barrera; verificar exactamente un resultado confirmado.
+- [x] 4.6 M55A-24: validar historia durable/inmutable y H03; verificar privilegios por principal.
+- [x] 4.7 M55A-25: validar atomicidad DDL/historial/hashes; verificar estado desde conexión nueva.
+- [x] 4.8 M55A-26: validar independencia entre bases; verificar bloqueos simultáneos sin interferencia.
+- [x] 4.9 Actualizar resultados/hallazgos y evaluación provisional de Ronda 3; detenerse para autorización.
 
 ## 5. Ronda 4 — Compatibilidad contractual central-cliente
 
-- [ ] 5.1 M55A-27: validar identidades de operación, entorno, script y auditoría; verificar H04.
-- [ ] 5.2 M55A-28: validar contrato exacto de auditorías; verificar unicidad y conservación de posteriores.
-- [ ] 5.3 M55A-29: validar hashes y tipos; verificar charset, longitudes y H05 sin truncamientos.
-- [ ] 5.4 M55A-30: simular ALTA/MODIFICACION/BAJA; verificar evolución de hash e investigar H06.
-- [ ] 5.5 Actualizar resultados/hallazgos y evaluación provisional de Ronda 4; detenerse para autorización.
+- [x] 5.1 M55A-27: validar identidades de operación, entorno, script y auditoría; verificar H04.
+- [x] 5.2 M55A-28: validar contrato exacto de auditorías; verificar unicidad y conservación de posteriores.
+- [x] 5.3 M55A-29: validar hashes y tipos; verificar charset, longitudes y H05 sin truncamientos.
+- [x] 5.4 M55A-30: simular ALTA/MODIFICACION/BAJA; verificar evolución de hash e investigar H06.
+- [x] 5.5 Actualizar resultados/hallazgos y evaluación provisional de Ronda 4; detenerse para autorización.
 
 ## 6. Informe final
 
-- [ ] 6.1 Consolidar commit, infraestructura, bases, evidencia, resultados, limitaciones y riesgos; verificar trazabilidad contra M55A-01 a M55A-30.
-- [ ] 6.2 Emitir GO/NO-GO conforme a los criterios acordados; verificar que no haya casos críticos pendientes/bloqueados ni defectos altos/críticos sin resolver para un GO.
+- [x] 6.1 Consolidar commit, infraestructura, bases, evidencia, resultados, limitaciones y riesgos; verificar trazabilidad contra M55A-01 a M55A-30.
+- [x] 6.2 Emitir GO/NO-GO conforme a los criterios acordados; verificar que no haya casos críticos pendientes/bloqueados ni defectos altos/críticos sin resolver para un GO.
 
 ## Seguimiento del workflow
 

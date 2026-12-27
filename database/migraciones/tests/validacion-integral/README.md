@@ -15,7 +15,7 @@ Este directorio contiene el plan y la evidencia de la validación integral de lo
 
 - Ronda 1: M55A-01 a M55A-11.
 - Ronda 2: M55A-12 a M55A-18.
-- Ronda 3: M55A-19 a M55A-26.
-- Ronda 4: M55A-27 a M55A-30.
+- Ronda 3: M55A-19 a M55A-26. Desde la raíz del repositorio, con las credenciales en `FIREBIRD_USER` y `FIREBIRD_PASSWORD`: `dotnet run --project database/migraciones/tests/validacion-integral/M55A-Ronda3 -- [M55A-NN ...]`. Requiere baseline `INICIALIZADA`, bloqueo libre y ninguna otra conexión a `MIG_DEV`.
+- Ronda 4: M55A-27 a M55A-30. Igual que la Ronda 3, con el proyecto `M55A-Ronda4`. Siempre termina en rollback y devuelve código 1 si algún contrato no se cumple.
 
-Consulte [matriz-pruebas.md](matriz-pruebas.md), [evidencia-previa.md](evidencia-previa.md), [resultados.md](resultados.md) y [hallazgos.md](hallazgos.md). Los scripts futuros y helpers de barrera permanecerán en este directorio y no en los motores productivos.
+La decisión y su fundamento están en [informe-final.md](informe-final.md). Consulte también [matriz-pruebas.md](matriz-pruebas.md), [evidencia-previa.md](evidencia-previa.md), [resultados.md](resultados.md) y [hallazgos.md](hallazgos.md). Los scripts futuros y helpers de barrera permanecerán en este directorio y no en los motores productivos.
