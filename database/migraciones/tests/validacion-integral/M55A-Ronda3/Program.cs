@@ -420,7 +420,7 @@ static async Task<string> TextTx(FbConnection c, FbTransaction? tx, string sql, 
 static Task<string> Text(FbConnection c, string sql, params (string, object?)[] p) => TextTx(c, null, sql, p);
 static async Task<long> CountTx(FbConnection c, FbTransaction? tx, string sql, params (string, object?)[] p) => long.Parse(await TextTx(c, tx, sql, p));
 static Task<long> Count(FbConnection c, string sql, params (string, object?)[] p) => CountTx(c, null, sql, p);
-static Task<string> Lock(FbConnection c) => Text(c, "SELECT TRIM(ESTADO) || '|' || COALESCE(ID_OPERACION, '') || '|' || COALESCE(PROPIETARIO_TECNICO, '') || '|' || COALESCE(FECHA_ADQUISICION_UTC, '') || '|' || COALESCE(FECHA_LIBERACION_UTC, '') FROM DB_BLOQUEO_DEPLOY WHERE COD_BLOQUEO = 1");
+static Task<string> Lock(FbConnection c) => Text(c, "SELECT TRIM(ESTADO) || '|' || COALESCE(ID_OPERACION, '') || '|' || COALESCE(PROPIETARIO_TECNICO, '') || '|' || COALESCE(FECHA_ADQUISICION, '') || '|' || COALESCE(FECHA_LIBERACION, '') FROM DB_BLOQUEO_DEPLOY WHERE COD_BLOQUEO = 1");
 static async Task<string> State(string alias) { await using var c = await Open(alias); return await Lock(c) + "#" + await Count(c, "SELECT COUNT(*) FROM DB_HISTORIAL_BLOQUEOS"); }
 static string Describe(FbException ex) => $"{ex.SQLSTATE} {ex.Message.ReplaceLineEndings(" / ")}";
 static async Task<string> Observe(Func<Task> action) { try { await action(); return "PERMITIDO"; } catch (FbException ex) { return "RECHAZADO " + Describe(ex); } }

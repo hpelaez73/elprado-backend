@@ -20,7 +20,7 @@ hashes y el identificador de operación usan `ASCII`.
 | Nombre de change | `VARCHAR(100)` |
 | Texto SQL | `BLOB SUB_TYPE TEXT` |
 | Hash | `CHAR(64) CHARACTER SET ASCII`, SHA-256 hexadecimal en minúsculas |
-| Fechas | `TIMESTAMP` con sufijo `_UTC`; UTC sin zona y precisión Firebird de 100 microsegundos |
+| Fechas | `TIMESTAMP` en hora local de Argentina, sin zona y con precisión de 100 microsegundos; véase [Fechas](#fechas) |
 
 Un UUID con mayúsculas, caracteres no hexadecimales o guiones en otra posición se
 rechaza sin normalizarlo, para que el error aparezca en el emisor.
@@ -29,6 +29,59 @@ No se admite truncar la identidad JWT: una identidad ausente, con sólo espacios
 de más de 255 caracteres debe ser rechazada por el futuro caso de uso antes de
 abrir la transacción. No se guardan tokens ni FKs a usuarios y no hay purgas
 automáticas de historial.
+
+## Fechas
+
+Las fechas de los motores central y cliente son la **hora local de Argentina**. Las
+que el motor genera usan `CURRENT_TIMESTAMP`, que devuelve la hora del servidor: es
+correcta sólo si el servidor tiene bien configurados la zona y el reloj. El motor no
+puede detectar un error en ninguno de los dos.
+
+### Verificar el servidor
+
+Son dos controles independientes. Hágalos antes de instalar con datos reales y después
+de cambiar el servidor, su zona o su fuente de hora.
+
+| Control | Cómo | Es apto si |
+|---|---|---|
+| Zona horaria | `tzutil /g` en Windows; `timedatectl` en Linux | Es `Argentina Standard Time` o `America/Argentina/Buenos_Aires`. No alcanza con que coincida la hora: otras zonas UTC−3 tienen otras reglas. |
+| Reloj | Sincronización activa: `w32tm /query /status` informa un origen de red y una última sincronización. Diferencia: `w32tm /stripchart /computer:time.windows.com /samples:5 /dataonly`, y `SELECT CURRENT_TIMESTAMP FROM RDB$DATABASE` a través del servicio Firebird, comparado con la misma referencia convertida a hora de Argentina | Está sincronizado y la diferencia no supera 5 segundos, descontada la demora de la consulta |
+
+Si corrige la zona, reinicie el servicio Firebird y repita ambos controles. Registre
+servidor, zona, fuente de hora, diferencia medida y fecha.
+
+### Intercambio con .NET
+
+.NET trabaja en UTC y convierte con la zona explícita `America/Argentina/Buenos_Aires`;
+nunca con `DateTime.Now` ni con la zona del equipo.
+
+- **Escribir:** parta de un `DateTimeOffset` o de un `DateTime` con `Kind = Utc`,
+  conviértalo con `TimeZoneInfo` y envíe el `DateTime` resultante. Rechace `Local` y
+  `Unspecified`. El driver no acepta `DateTimeOffset` e ignora `Kind`, por lo que la
+  base no puede detectar un valor UTC guardado por error. Si la fecha es la del alta,
+  omítala para que la asigne el motor.
+- **Leer:** el valor llega como `Unspecified`. Antes de convertirlo consulte
+  `IsInvalidTime` e `IsAmbiguousTime`, porque `ConvertTimeToUtc` elige un instante para
+  una hora ambigua sin avisar.
+
+| Hora local leída | Ejemplo | Resultado |
+|---|---|---|
+| Única | 2026-12-27 15:40 | Un instante UTC. La ida y vuelta es exacta hasta 100 microsegundos. |
+| Ambigua: ocurrió dos veces | 2009-03-14 23:30 | La hora local, marcada como ambigua, con sus dos instantes posibles. No se elige uno. |
+| Inexistente: la salteó un cambio de hora | 2008-10-19 00:30 | La hora local, marcada como inexistente y sin instante UTC. No se corrige. |
+
+Un instante que cae en una hora repetida se puede escribir, pero después no se puede
+recuperar con certeza. Un registro ambiguo o inexistente no debe impedir leer los demás.
+Si Argentina vuelve a cambiar la hora, hay que actualizar los datos de zona de los
+servidores Firebird y de los equipos .NET. `tests/validacion-integral/M55A-Fechas`
+contiene una implementación de esta regla y sus pruebas.
+
+### Bases anteriores
+
+Una base cuyas columnas de fecha terminan en `_UTC` tiene una versión anterior del
+motor. Pese al nombre, las fechas que generó el motor son hora local del servidor. De
+las que informó otro componente no hay constancia. Los registros no se convierten ni
+se corrigen.
 
 ## Instalación e idempotencia
 
@@ -80,6 +133,14 @@ En una única transacción:
 4. auditorías de origen (`DB_PUBLICACIONES_AUDITORIAS`);
 5. hash vigente de cada objeto (`DB_HASHES_OBJETOS`).
 
+`DB_HASHES_OBJETOS.FECHA_ACTUALIZACION` es la fecha de la última alta o modificación
+del hash. En un `ALTA` la asigna el motor si se omite. En una `MODIFICACION`, el servicio
+que publica debe informarla con `CURRENT_TIMESTAMP` **en la misma sentencia** que cambia
+`HASH_OFICIAL` y `COD_SCRIPT`: el motor no la renueva y rechaza un `UPDATE` posterior que
+sólo cambie la fecha. Si se omite, el cambio se acepta con la fecha anterior; no la use
+para decidir si un hash está vigente. Una `BAJA` elimina la fila y su fecha queda en la
+publicación.
+
 El hash vigente sólo admite la transición que declara la **última** publicación
 del objeto (mayor `COD_PUBLICACION`): INSERT para `ALTA`, UPDATE de hash y
 `COD_SCRIPT` para `MODIFICACION`, y DELETE para `BAJA`. Cualquier otra se rechaza
@@ -112,6 +173,7 @@ divergencias.
 base vacía bajo `database/` y rechaza archivos existentes.
 `tests/suite.sql` instala el repositorio y ejecuta `integridad.sql` en una base
 vacía descartable. `tests/validacion-integral/M55A-Concurrencia` prueba escrituras
-simultáneas con la publicación en una base auxiliar `AUX_*`. Las pruebas negativas se protegen con `WHEN ... DO`: cada
+simultáneas con la publicación en una base auxiliar `AUX_*`, y
+`tests/validacion-integral/M55A-Fechas`, el contrato de fechas de ambos motores. Las pruebas negativas se protegen con `WHEN ... DO`: cada
 rechazo esperado debe ocurrir y la suite falla si alguno se acepta. Ver
 `tests/ejecucion.md` para el comando, las aserciones y bloqueos reales.

@@ -19,6 +19,7 @@ public sealed class AgentHubConnectionService : IAgentHubConnectionService
     private readonly IOptionsMonitor<AgentAuthenticationOptions> _options;
     private readonly ILogger<AgentHubConnectionService> _logger;
     private readonly Action<HttpConnectionOptions>? _configureTransport;
+    private readonly Func<TimeSpan, CancellationToken, Task> _delay = Task.Delay;
     private readonly SemaphoreSlim _lifecycleLock = new(1, 1);
     private HubConnection? _connection;
     private CancellationTokenSource? _runCancellation;
@@ -29,8 +30,8 @@ public sealed class AgentHubConnectionService : IAgentHubConnectionService
     public AgentHubConnectionService(IAgentTokenProvider tokens, IOptionsMonitor<AgentAuthenticationOptions> options, ILogger<AgentHubConnectionService> logger)
         => (_tokens, _options, _logger) = (tokens, options, logger);
 
-    internal AgentHubConnectionService(IAgentTokenProvider tokens, IOptionsMonitor<AgentAuthenticationOptions> options, ILogger<AgentHubConnectionService> logger, Action<HttpConnectionOptions> configureTransport)
-        : this(tokens, options, logger) => _configureTransport = configureTransport;
+    internal AgentHubConnectionService(IAgentTokenProvider tokens, IOptionsMonitor<AgentAuthenticationOptions> options, ILogger<AgentHubConnectionService> logger, Action<HttpConnectionOptions> configureTransport, Func<TimeSpan, CancellationToken, Task>? delay = null)
+        : this(tokens, options, logger) => (_configureTransport, _delay) = (configureTransport, delay ?? Task.Delay);
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
@@ -100,6 +101,7 @@ public sealed class AgentHubConnectionService : IAgentHubConnectionService
             {
                 _closed = new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
                 await _connection!.StartAsync(cancellationToken);
+                attempt = 0; // An established connection ends the streak of consecutive failures.
                 _logger.LogInformation("Migration agent connected to hub");
                 var closedError = await _closed!.Task.WaitAsync(cancellationToken); // Raised only after automatic reconnect is exhausted or the connection is closed.
                 if (_closeReason != CloseReason.None) return;
@@ -112,7 +114,7 @@ public sealed class AgentHubConnectionService : IAgentHubConnectionService
                 var retry = _options.CurrentValue.Retry;
                 var seconds = Math.Min(retry.MaxDelaySeconds, retry.BaseDelaySeconds * Math.Pow(2, Math.Min(attempt++, 30)));
                 var jitter = 1 + ((Random.Shared.NextDouble() * 2 - 1) * retry.JitterPercent / 100d);
-                await Task.Delay(TimeSpan.FromSeconds(Math.Min(retry.MaxDelaySeconds, seconds * jitter)), cancellationToken);
+                await _delay(TimeSpan.FromSeconds(Math.Min(retry.MaxDelaySeconds, seconds * jitter)), cancellationToken);
             }
             catch (Exception error) when (!cancellationToken.IsCancellationRequested && CredentialsWereRejected(error))
             {
@@ -124,7 +126,7 @@ public sealed class AgentHubConnectionService : IAgentHubConnectionService
                 var retry = _options.CurrentValue.Retry;
                 var seconds = Math.Min(retry.MaxDelaySeconds, retry.BaseDelaySeconds * Math.Pow(2, Math.Min(attempt++, 30)));
                 var jitter = 1 + ((Random.Shared.NextDouble() * 2 - 1) * retry.JitterPercent / 100d);
-                await Task.Delay(TimeSpan.FromSeconds(Math.Min(retry.MaxDelaySeconds, seconds * jitter)), cancellationToken);
+                await _delay(TimeSpan.FromSeconds(Math.Min(retry.MaxDelaySeconds, seconds * jitter)), cancellationToken);
             }
         }
     }

@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Espera de reconexión según fallos consecutivos
-El Agent SHALL calcular la espera progresiva según los fallos consecutivos desde la última conexión establecida. Una conexión establecida SHALL reiniciar esa espera a su valor base. La espera SHALL conservar su máximo y su variación aleatoria, y los estados terminales SHALL seguir sin reconectar.
+El Agent SHALL calcular la espera progresiva según los fallos consecutivos desde la última conexión establecida. Una conexión establecida SHALL reiniciar esa espera a su valor base. La espera SHALL conservar su máximo y su variación aleatoria, y SHALL NOT alterar los estados terminales por reemplazo, credenciales rechazadas o detención.
 
 #### Scenario: Pérdida después de una conexión establecida
 - **WHEN** el Agent se conecta tras uno o más fallos y luego pierde la conexión por una causa transitoria
@@ -15,4 +15,4 @@ El Agent SHALL calcular la espera progresiva según los fallos consecutivos desd
 
 #### Scenario: Cierre terminal
 - **WHEN** la sesión es reemplazada o sus credenciales se rechazan después de una conexión establecida
-- **THEN** el Agent no intenta reconectar
+- **THEN** el Agent entra en estado terminal y no aplica la espera de reconexión

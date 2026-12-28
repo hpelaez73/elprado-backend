@@ -9,7 +9,8 @@ modificar el motor central.
 | Publicación única por `COD_SCRIPT` | `COD_SCRIPT_OFICIAL` y `NOMBRE_SCRIPT_OFICIAL` únicos | Compatible; no hay FK entre bases. |
 | Auditorías de publicación identificadas por operación y auditoría de origen | `DB_MIGRACIONES_AUDITORIAS` relaciona una auditoría local con una migración y la hace única | Compatible: `ID_AUDITORIA_ORIGEN` es el mismo `INTEGER` positivo que `COD_AUDITORIA`, sin conversión a texto. |
 | Entornos sembrados `DEV`, `PROD_A` y `PROD_B` | `DB_CONFIGURACIONES.ENTORNO`, asignado una vez con `SPDB_CONFIGURAR_ENTORNO` | Compatible; sin entorno no hay baseline inicializada. |
-| Estado `PENDIENTE`/`CONSOLIDADA` con fecha coherente | `CONSOLIDADA` y `FECHA_CONSOLIDACION_UTC` con el mismo invariante | Compatible. |
+| Estado `PENDIENTE`/`CONSOLIDADA` con fecha coherente | `CONSOLIDADA` y `FECHA_CONSOLIDACION` con el mismo invariante | Compatible. |
+| Fechas en hora local de Argentina | Mismo contrato | Compatible: véase [Fechas](../README.md#fechas). |
 
 El cliente no replica `COD_PUBLICACION`, autor ni entorno central, y no intenta
 ejecutar consolidación funcional. `DB_VERSIONES_OBJETOS` sigue siendo un

@@ -13,7 +13,9 @@ Además, la prueba SignalR `Real_https_hub_supports_authenticated_presence_ping_
 - Las fechas de los motores SQL pasan a definirse como hora local de Argentina. El solicitante confirmó que todos sus servidores están en Argentina.
 - **BREAKING**: las 21 columnas pierden el sufijo `_UTC` (por ejemplo, `FECHA_ALTA_UTC` pasa a `FECHA_ALTA`), igual que los dominios `DM_FECHA_UTC` y `DM_MIG_FECHA_UTC` y el parámetro de salida de `SPDB_ESTADO_BLOQUEO_DEPLOY`.
 - Las reglas de asignación, los valores predeterminados y la inmutabilidad no cambian. No se agregan funciones externas ni triggers.
-- Se define cómo convierte .NET entre estas fechas y UTC.
+- Cada servidor Firebird debe tener configurada y verificada tanto la zona horaria de Argentina como la sincronización del reloj.
+- Se define cómo convierte .NET entre estas fechas y UTC. La ida y vuelta se garantiza sólo cuando la hora local corresponde a un único instante; las horas ambiguas o inexistentes se informan como tales.
+- Se aclara que `FECHA_ACTUALIZACION` de los hashes la informa quien modifica la fila: el motor sólo la completa en el alta.
 - Los registros existentes no se modifican.
 
 **Prueba SignalR**
@@ -32,7 +34,7 @@ Ninguna.
 
 ### Capacidades modificadas
 
-- `migraciones-motor-sql-cliente`: agrega el contrato de fechas en hora local de Argentina.
+- `migraciones-motor-sql-cliente`: agrega el contrato de fechas en hora local de Argentina, su intercambio con .NET y la responsabilidad sobre la fecha de los hashes.
 - `migraciones-motor-sql-repositorio`: agrega el mismo contrato y corrige la mención a "fecha UTC" en la publicación durable.
 - `migraciones-comunicacion-agentes`: agrega el reinicio de la espera de reconexión tras una conexión establecida.
 
@@ -40,6 +42,6 @@ Ninguna.
 
 - **SQL:** `database/migraciones/client/` y `database/migraciones/repository/`. Cambian nombres de columnas y dominios, incluido el dominio que figura en el inventario interno del cliente.
 - **.NET:** `AgentHubConnectionService` del Agent y pruebas. API y Contracts no cambian; sus fechas ya usan `DateTimeOffset.UtcNow`.
-- **Servidores:** su sistema operativo debe tener configurada la zona horaria de Argentina. No se instala ningún componente.
+- **Servidores:** zona horaria de Argentina y reloj sincronizado, verificados por separado. No se instala ningún componente.
 - **Validación:** cambia el código cubierto por el GO del 2026-12-27. Esa decisión se conserva como registro histórico, pero el código corregido necesita su propia revalidación antes de usarse con datos reales.
-- **Riesgo principal:** un servidor con otra zona configurada guardaría una hora equivocada sin dar error. Se controla antes de instalar con datos reales.
+- **Riesgo principal:** un servidor con otra zona o con el reloj desviado guardaría una hora equivocada sin dar error. Se controla antes de instalar con datos reales y después de cambiar el servidor.

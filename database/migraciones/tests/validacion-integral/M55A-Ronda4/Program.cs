@@ -89,13 +89,13 @@ async Task M28(Session r, Session c)
     await Rejected("cliente: auditoría ya incluida en otra migración", () => c.Exec($"INSERT INTO DB_MIGRACIONES_AUDITORIAS (COD_MIGRACION, COD_AUDITORIA) VALUES ({second}, {audits[0]})"));
     await Rejected("cliente: auditoría inexistente", () => c.Exec($"INSERT INTO DB_MIGRACIONES_AUDITORIAS (COD_MIGRACION, COD_AUDITORIA) VALUES ({second}, 2147483647)"));
 
-    await r.Exec($"UPDATE DB_PUBLICACIONES_MIGRACIONES SET ESTADO_CONSOLIDACION = 'CONSOLIDADA', FECHA_CONSOLIDACION_UTC = CURRENT_TIMESTAMP WHERE COD_PUBLICACION = {pub}");
+    await r.Exec($"UPDATE DB_PUBLICACIONES_MIGRACIONES SET ESTADO_CONSOLIDACION = 'CONSOLIDADA', FECHA_CONSOLIDACION = CURRENT_TIMESTAMP WHERE COD_PUBLICACION = {pub}");
     await Rejected("H01: auditoría nueva en publicación ya consolidada", () => Audit(r, pub, op, audits[2]));
     await Rejected("H01: modificar auditoría publicada", () => r.Exec($"UPDATE DB_PUBLICACIONES_AUDITORIAS SET ID_AUDITORIA_ORIGEN = 2147483647 WHERE COD_PUBLICACION = {pub}"));
     var (oldOp, oldPub) = await Confirmed();
     var auditsBefore = await r.Text($"SELECT LIST(ID_AUDITORIA_ORIGEN) FROM DB_PUBLICACIONES_AUDITORIAS WHERE COD_PUBLICACION = {oldPub}");
     await Rejected("H01: auditoría desde otra transacción en publicación PENDIENTE", () => Audit(r, oldPub, oldOp, "2"), "EX_MIG_AUDITORIA_INMUTABLE");
-    await r.Exec($"UPDATE DB_PUBLICACIONES_MIGRACIONES SET ESTADO_CONSOLIDACION = 'CONSOLIDADA', FECHA_CONSOLIDACION_UTC = CURRENT_TIMESTAMP WHERE COD_PUBLICACION = {oldPub}");
+    await r.Exec($"UPDATE DB_PUBLICACIONES_MIGRACIONES SET ESTADO_CONSOLIDACION = 'CONSOLIDADA', FECHA_CONSOLIDACION = CURRENT_TIMESTAMP WHERE COD_PUBLICACION = {oldPub}");
     await Rejected("H01: auditoría desde otra transacción en publicación CONSOLIDADA", () => Audit(r, oldPub, oldOp, "2"), "EX_MIG_AUDITORIA_INMUTABLE");
     Check("la publicación confirmada conserva su conjunto de auditorías", auditsBefore == "1"
         && await r.Text($"SELECT LIST(ID_AUDITORIA_ORIGEN) FROM DB_PUBLICACIONES_AUDITORIAS WHERE COD_PUBLICACION = {oldPub}") == auditsBefore);

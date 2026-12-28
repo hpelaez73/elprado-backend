@@ -34,6 +34,20 @@ Se asigna una sola vez: repetir el mismo valor no tiene efecto y otro distinto s
 rechaza. Sin entorno la baseline no puede quedar `INICIALIZADA` y, por lo tanto,
 no se puede adquirir el bloqueo.
 
+### Fechas
+
+Las fechas del motor son hora local de Argentina. Antes de instalar con datos reales
+verifique la zona horaria y el reloj del servidor. El procedimiento, la conversión con
+.NET y la lectura de bases anteriores están en [Fechas](../README.md#fechas).
+
+`DB_HASHES_OBJETOS.FECHA_ACTUALIZACION` es la fecha del último cambio de los hashes, de
+`EXISTE_ACTUAL` o de `VERSION_CANONICALIZACION`. En un alta la asigna el motor si se
+omite. Al modificar la fila, el componente que inicializa la baseline, consolida una
+migración o refresca el estado debe informarla con `CURRENT_TIMESTAMP` en la misma
+sentencia: el motor no la renueva y acepta la omisión, que deja la fecha anterior. No la
+use para decidir si un hash está vigente. Un DDL directo no cambia los hashes ni su
+fecha; su momento consta en `DB_AUDITORIA_CAMBIOS.FECHA_AUDITORIA`.
+
 ### Usuario técnico del ejecutor
 
 La instalación no crea usuarios ni roles. `grants.sql` concede tablas y excepciones
